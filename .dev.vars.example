@@ -1,0 +1,4 @@
+# 复制本文件为 .dev.vars（已被 .gitignore 忽略），仅供 `npx wrangler dev` 使用
+ADMIN_PASSWORD=your-strong-password
+ADMIN_SECRET=any-long-random-string-at-least-32-chars
+# KUGOU_COOKIE=kg_mid=xxx; KuGoo=yyy

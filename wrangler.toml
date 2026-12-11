@@ -1,0 +1,32 @@
+# ══════════════════════════════════════════════════════════
+# 汤 · LOVE —— Cloudflare Workers 配置
+# 提交这个文件是安全的：里面没有密码，KV id 不算秘密。
+# ══════════════════════════════════════════════════════════
+name = "tang-love"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# 静态站点：public/ 随 Worker 一起发布
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# 后台数据存储
+# 建法二选一：
+#   命令行：npx wrangler kv namespace create KV
+#   控制台：Workers & Pages → KV → Create namespace
+# 把输出的 id 填到下面（Workers Builds 也能在控制台的 Bindings 里加）
+[[kv_namespaces]]
+binding = "KV"
+id = "REPLACE_WITH_YOUR_KV_ID"
+
+# ── 密码和密钥不要写在这里 ──
+# 本地开发：复制 .dev.vars.example 为 .dev.vars
+# 线上：Cloudflare 控制台 → Settings → Variables and Secrets，或在仓库里跑：
+#   npx wrangler secret put ADMIN_PASSWORD
+#   npx wrangler secret put ADMIN_SECRET
+#   npx wrangler secret put KUGOU_COOKIE   （可选）
+
+[observability]
+enabled = true

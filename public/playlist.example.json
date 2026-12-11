@@ -1,0 +1,7 @@
+{
+  "songs": [
+    { "name": "发如雪", "singer": "周杰伦", "hash": "1F7E7659B9FFF4FB6F71562A61BBC25F", "album": "十一月的萧邦" },
+    { "name": "晴天",   "singer": "周杰伦", "hash": "B3A52A7A958BF0AED0EBFBA2E9A818B7" },
+    { "name": "秋的思念", "singer": "钢琴曲", "hash": "把这里换成你的歌 hash" }
+  ]
+}

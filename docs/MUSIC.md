@@ -1,0 +1,187 @@
+# 音乐模块使用说明
+
+播放器已经换成自己写的，第三方 iframe（myhkw / netease-mini-player）已经拿掉。
+现在音乐有两种来源：**走代理读酷狗** 或 **本地直链**。
+
+---
+
+## 一、先说清楚：为什么不能「网页直接调酷狗账号」
+
+三件事拦在前面，跟代码写得好不好无关：
+
+| 障碍 | 说明 |
+| --- | --- |
+| **跨域（CORS）** | 酷狗所有接口都不给 `Access-Control-Allow-Origin`，浏览器里 `fetch` 直接失败 |
+| **签名 / 风控** | `wwwapi.kugou.com/play/songinfo` 需要 `signature` + `kg_mid`，参数一错就回 `err_code 30020` |
+| **Cookie 不能放前端** | 想播你账号里的会员歌，必须带你的登录 Cookie；写进 HTML 等于公开送人 |
+
+所以正确姿势是：**浏览器 → 你自己的代理 → 酷狗**。Cookie 只存在代理那边。
+下面的 Worker 就是这个代理，正文 200 行，不用服务器。
+
+---
+
+## 二、路线 A：部署代理（推荐，能搜歌 + 播你的收藏）
+
+1. 打开 <https://dash.cloudflare.com> → **Workers & Pages** → **Create** → **Worker**
+2. 把 `music/worker.js` 全部内容粘进去 → **Deploy**
+3. 记下地址，例如 `https://kugou.xxxx.workers.dev`
+4. （想播会员歌才需要）**Settings → Variables and Secrets** 加一个变量：
+
+   ```
+   KUGOU_COOKIE = kg_mid=xxxx; KuGoo=yyyy; ...
+   ```
+
+   **怎么拿 Cookie**：电脑浏览器登录 `kugou.com` → F12 → Application/存储 → Cookies → `https://www.kugou.com`
+   → 复制 `kg_mid` 和 `KuGoo` 两行，按 `名字=值; 名字=值` 拼起来。
+   Cookie 会过期，失效了重新拿一次。
+5. 打开 `index.html`，找到这一行（约第 1360 行）：
+
+   ```js
+   var MUSIC_CONFIG = {
+     apiBase: '',     // ← 把 Worker 地址填这里
+   ```
+
+   填成 `apiBase: 'https://kugou.xxxx.workers.dev',`，刷新即可。
+
+### 验证代理是否活着
+
+浏览器直接打开 `https://你的地址/ping`，返回 `{"ok":true,"cookie":"set"}` 就对。
+
+---
+
+## 三、路线 B：不部署代理，用本地歌单
+
+`playlist.json` 里手写直链，页面直接播（音频不受跨域限制）：
+
+```json
+{
+  "songs": [
+    { "name": "歌名", "singer": "歌手", "url": "https://example.com/a.mp3" },
+    { "name": "另一首", "singer": "某人", "url": "./audio/b.mp3" }
+  ]
+}
+```
+
+把 mp3 丢进同目录的 `audio/` 文件夹也行。
+**注意**：`file://` 直接双击打开时浏览器禁止读 json，需要起个本地服务（见文末）。
+
+---
+
+## 四、把「我的收藏」变成能读的歌单
+
+账号收藏接口（`/me`）需要有效 Cookie，且酷狗经常改，成功不保证。
+**更稳的办法是把收藏转成公开歌单**，不需要登录态：
+
+1. 酷狗 App → 我的 → 我喜欢的音乐 → 全选 → 收藏到 → 新建歌单
+2. 打开这个歌单 → 分享 → 复制链接，链接里那串数字就是歌单 ID
+   （形如 `https://www.kugou.com/yy/special/single/118804.html` → ID = `118804`）
+3. 在 `MUSIC_CONFIG` 里把 `defaultSpecial: '118804'` 换成你的 ID
+
+页面加载顺序：`playlist.json` → `/me`（账号收藏）→ `/special`（默认歌单），前一个没数据才走下一个。
+
+---
+
+## 四之二、直接读取「我的收藏」（不用转歌单）
+
+`export-collect.js` 是给这件事写的工具。**它必须在 kugou.com 页面里运行**，
+因为收藏接口只认同源请求带来的登录 Cookie —— 换个域名、换个服务器都拿不到。
+
+```
+1. 电脑浏览器打开 https://www.kugou.com 并登录
+2. F12 → Console
+3. 粘贴 music/export-collect.js 全部内容，回车
+4. 按提示点开「我的音乐 → 我喜欢的音乐」
+5. 自动下载 kugou-collect.json（前 5 首会打印在控制台核对）
+6. 改名 playlist.json，放到站点根目录
+```
+
+脚本做了三件事：
+- 先直连 6 个候选接口（网页版 / 移动端各一组）
+- 同时挂载 `fetch` / `XMLHttpRequest` 钩子 —— 你点开收藏页时，页面自己发的请求会被截获并解析
+- 从任意 JSON 里递归挖出「带 hash 的歌曲数组」，自动去重、统一字段
+
+所以**接口路径改了也不影响**，它靠响应体结构而不是固定 URL。
+Cookie 只在你浏览器里用，脚本不外发任何数据。
+
+导出后能播什么：**免费曲直接播**；会员曲仍要 Worker 带 Cookie 解析地址
+（脚本只负责拿列表，不走你账号去解析音频）。
+
+### 电脑上装了酷狗客户端的话，还有更硬的一条
+
+收藏存在本地 SQLite 里，离线可读，不涉及接口：
+
+```
+Windows: %APPDATA%\KuGou\User\<你的账号>\   （找 collect / playlist 相关 .db）
+macOS:   ~/Library/Containers/com.kugou.../Data/Library/Application Support/KuGou/
+```
+
+用 `sqlite3 xxx.db ".tables"` 看表，歌曲表里一般有 `FileName / Singer / FileHash`。
+这条路要求你会命令行，但完全不依赖酷狗接口，接口怎么改都不影响。
+
+---
+
+## 五、这次加的高阶玩法
+
+| 功能 | 怎么用 |
+| --- | --- |
+| 底部常驻播放条 | 滚动到哪都能控制，封面有跳动的均衡器动画 |
+| 全屏「正在播放」 | 点封面/歌名展开，桌面端是居中卡片 |
+| 滚动歌词 | 自动居中高亮、上下渐隐，**点歌词跳转** |
+| 锁屏 / 通知栏 / 耳机线控 | 用的是 Media Session API，手机锁屏能直接切歌、拖进度 |
+| 快捷键 | `空格` 播放暂停 · `←/→` ±5 秒 · `↑/↓` 音量 · `M` 切模式 · `L` 开歌单 · `Esc` 收起 |
+| 睡眠定时 | 右下角时钟图标，15/30/60 分钟循环切换 |
+| 分享卡 | 一键生成 1080×1440 的「正在听」图片并下载 |
+| 三种播放模式 | 列表循环 / 随机 / 单曲循环，会记住选择 |
+| 记忆续播 | 记住上次听到的歌、音量、模式 |
+| 自动跳过受限曲 | 连续 6 首拿不到地址会停下来提示，不会死循环 |
+| 搜索加歌 | 面板「歌单」页顶部搜索，点结果直接插进队列播放 |
+
+代码里还留了个控制台入口，F12 里可以直接玩：
+
+```js
+__ml.audio.currentTime = 60   // 跳到 1:00
+__ml.play(3, {auto:true})     // 播队列第 4 首
+__ml.queue()                  // 看当前队列
+```
+
+---
+
+## 六、已知限制（说在前面）
+
+- **会员 / 版权曲**：没有 Cookie 就一定拿不到地址，这是酷狗的限制，不是代码问题。
+  默认歌单挑了免费曲多的公开歌单（古风纯音 `118804`），开箱就能听。
+- **音频地址有时效**：`sharefs.kugou.com` 的直链几小时后会失效，所以只能实时解析、不能存。
+- **真频谱**：想让光斑跟着鼓点跳，需要音频可跨域（`crossOrigin` + ACAO），
+  酷狗 CDN 不给，所以现在用的是封面辉光的呼吸动画。
+- **Cookie 会过期**：一般几周，失效后重新取一次。
+
+---
+
+## 八、两套播放器（`MUSIC_CONFIG.ui`）
+
+| 值 | 效果 |
+| --- | --- |
+| `'panel'`（默认） | 自研播放器：底部播放条 + 全屏面板，带歌词 / 分享卡 / 睡眠定时 / 锁屏控制 |
+| `'mini'` | 你上传的 vue-mini-player：右下角可拖拽悬浮条，切歌列表、拖拽吸附 |
+
+切换只改一行：
+
+```js
+ui: 'mini',
+```
+
+`mini` 模式依赖 `music/mini-player/` 整个目录（已补齐原包缺失的 petite-vue 依赖、
+修掉音量写死 0.1、src 空播放报错等问题），细节见 `music/mini-player/README.md`。
+
+`mini` 模式下顶栏「音乐」按钮变成 播放/暂停，我的全屏播放器会自动隐藏。
+
+---
+
+## 七、本地调试
+
+```bash
+python3 music/devproxy.py          # 模拟 worker，监听 127.0.0.1:8099
+python3 -m http.server 8098        # 页面（因为要读 json，不能 file:// 打开）
+```
+
+然后访问 `http://127.0.0.1:8098`，把 `apiBase` 设为 `http://127.0.0.1:8099` 即可真机联调。

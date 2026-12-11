@@ -1,0 +1,91 @@
+/* 让 mini-player 跟站点主题一致，并适配手机窄屏 */
+:root {
+  --mp-bg: rgba(12, 14, 20, .88);
+  --mp-line: rgba(255, 255, 255, .16);
+  --mp-text: #eef1f8;
+  --mp-bar: rgba(255, 255, 255, .28);
+}
+[data-theme="light"] {
+  --mp-bg: rgba(255, 255, 255, .92);
+  --mp-line: rgba(15, 23, 42, .10);
+  --mp-text: #11141f;
+  --mp-bar: rgba(15, 23, 42, .16);
+}
+
+#CoreWrapper,
+#CoreWrapper .left_arrow,
+#CoreWrapper .right_arrow,
+#CoreWrapper .list_box {
+  background-image: none !important;
+  background-color: var(--mp-bg) !important;
+  border-color: var(--mp-line) !important;
+  color: var(--mp-text) !important;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif !important;
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+
+/* 原包默认 hidden（只露一条边、要 hover 才展开），这里改成常显 */
+#CoreWrapper,
+#CoreWrapper.hidden.left,
+#CoreWrapper.hidden.right {
+  transform: none !important;
+  opacity: 1 !important;
+  right: 16px !important;
+  bottom: 16px !important;
+  height: 96px !important;
+  width: 340px !important;
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .6) !important;
+  border-radius: 16px !important;
+  border: 1px solid var(--mp-line) !important;
+}
+/* 常显之后左右折叠箭头就是多余的 */
+#CoreWrapper .left_arrow,
+#CoreWrapper .right_arrow { display: none !important; }
+#CoreWrapper .operate_box { width: 100% !important; }
+#CoreWrapper .operate_box { padding: 14px 12px !important; }
+#CoreWrapper .operate_box .left_img { width: 64px !important; height: 64px !important; border-radius: 10px; }
+#CoreWrapper .operate_box .right_operate .song_name { font-size: 13px; }
+#CoreWrapper .operate_box .right_operate .song_name .name { width: 150px !important; }
+#CoreWrapper .operate_box .right_operate .song_name .time { font-size: 11px; opacity: .6; }
+#CoreWrapper .operate_box .right_operate .operation_button .iconfont { font-size: 20px; }
+#CoreWrapper .operate_box .right_operate .operation_button .iconfont:hover { opacity: .7; }
+#CoreWrapper .operate_box .slider .track { background-color: var(--mp-bar) !important; height: 4px; top: 11px; }
+#CoreWrapper .operate_box .slider .active_track { height: 4px; top: 11px; background: var(--mp-text) !important; }
+#CoreWrapper .operate_box .slider .thumb { width: 9px; height: 9px; top: 8.5px; background: var(--mp-text) !important; }
+#CoreWrapper .left_arrow, #CoreWrapper .right_arrow { width: 26px !important; }
+#CoreWrapper .list_box { border-radius: 12px; }
+#CoreWrapper .list_box .song_item .title { font-size: 13px; }
+
+/* 手机：铺满底部，别超出屏幕 */
+@media (max-width: 520px) {
+  #CoreWrapper,
+  #CoreWrapper.hidden,
+  #CoreWrapper.hidden.left,
+  #CoreWrapper.hidden.right {
+    transform: none !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 92px !important;
+    border-radius: 18px 18px 0 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+  }
+  #CoreWrapper .operate_box { width: calc(100% - 52px) !important; }
+  #CoreWrapper .left_arrow, #CoreWrapper .right_arrow { width: 26px !important; }
+  #CoreWrapper .operate_box .right_operate .song_name .name { width: 42vw !important; }
+  #CoreWrapper .list_box { max-height: 42vh; }
+  #CoreWrapper.left { transform: none !important; }
+  #CoreWrapper.right { transform: none !important; }
+}
+
+/* 兜底：原包的隐藏动画（位移出屏）会让我们看不到播放器，这里全部取消 */
+#CoreWrapper,
+#CoreWrapper.hidden,
+#CoreWrapper.hidden.left,
+#CoreWrapper.hidden.right {
+  transform: none !important;
+  opacity: 1 !important;
+}

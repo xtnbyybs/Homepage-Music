@@ -1,0 +1,125 @@
+<div align="center">
+
+# 汤 · LOVE
+
+个人主页 · 音乐播放器 · 后台管理
+
+一条命令部署到 Cloudflare Workers，页面与接口同源。
+
+</div>
+
+---
+
+## 特性
+
+- **主页**：极光背景、深浅主题、响应式布局，手机端适配
+- **音乐**：酷狗搜索 / 歌单导入 / 滚动歌词 / 锁屏控制 / 睡眠定时 / 分享卡
+- **后台**：`/admin.html`，改文案、换头像、调配色、开关特效、增删歌曲
+- **存储**：Cloudflare KV，改动即时生效，不用重新部署
+- **零依赖**：不需要框架、不需要数据库、不需要服务器
+
+## 部署
+
+完整步骤见 **[docs/部署流程.md](docs/部署流程.md)**，这里是要点。
+
+### 1. Fork 或导入本仓库
+
+```bash
+git clone https://github.com/你的用户名/tang-love.git
+cd tang-love
+```
+
+### 2. 建 KV 并填 id
+
+```bash
+npm install
+npx wrangler login
+npx wrangler kv namespace create KV
+```
+
+把输出的 `id` 填进 `wrangler.toml` 的 `[[kv_namespaces]]`。
+
+### 3. 设密码
+
+```bash
+npx wrangler secret put ADMIN_PASSWORD    # 后台登录密码，自己定
+npx wrangler secret put ADMIN_SECRET      # 随机长串，给 token 签名
+```
+
+### 4. 部署
+
+```bash
+npx wrangler deploy
+```
+
+打开它给的 `https://tang-love.xxx.workers.dev`，进 `/admin.html` 登录后台。
+
+## 连 Git 自动部署
+
+推上去之后，让 Cloudflare 跟着仓库走：
+
+1. [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages** → **Create**
+2. **Import a repository** → 选这个仓库
+3. 构建配置：
+   - Build command: `npm ci`
+   - Deploy command: `npx wrangler deploy`
+4. **Settings → Variables and Secrets** 加 `ADMIN_PASSWORD`、`ADMIN_SECRET`
+5. **Settings → Bindings** 加 KV 绑定，变量名 `KV`，选你建的 namespace
+
+之后每次 push 都会自动构建部署。
+
+仓库里也带了 `.github/workflows/deploy.yml`，想用 GitHub Actions 的话在仓库
+**Settings → Secrets** 加 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID` 就会自动生效。
+
+> Token 到 [API Tokens](https://dash.cloudflare.com/profile/api-tokens) 用
+> **Edit Cloudflare Workers** 模板创建。
+
+## 目录
+
+```
+src/
+  index.js     路由入口
+  kugou.js     酷狗代理
+  admin.js     后台接口
+  auth.js      密码校验 + token 签名
+  store.js     KV 读写
+  site.js      字段归一化
+public/
+  index.html   主页
+  admin.html   后台
+  music/       播放器（含可选的悬浮 mini 条）
+tools/         本地调试与测试
+docs/          部署、音乐、导出收藏
+```
+
+## 本地开发
+
+```bash
+cp .dev.vars.example .dev.vars    # 填上密码
+npm run dev                       # http://localhost:8787
+npm test                          # 18 项接口测试
+```
+
+## 后台能改什么
+
+| 页签 | 内容 |
+| --- | --- |
+| 音乐 | 搜歌添加、歌单 ID 批量导入、排序、删除、导入导出 |
+| 外观 | 头像、三色配色、粒子背景 / 打字机 / 光标柔光 |
+| 内容 | 名字、标题、简介、项目卡片、技能、社交按钮 |
+
+## 选择播放器
+
+`public/index.html` 里 `MUSIC_CONFIG.ui`：
+
+- `'panel'`（默认）全屏播放器，带歌词 / 分享卡 / 睡眠定时
+- `'mini'` 可拖拽悬浮条
+
+## 费用
+
+Workers 每天 10 万请求、KV 每天 10 万读 / 1000 写，个人站用不到 1%，都在免费额度内。
+
+## 说明
+
+- 音乐来自酷狗公开接口，付费曲需要 `KUGOU_COOKIE`（见 [docs/MUSIC.md](docs/MUSIC.md)）
+- 也可以往 `public/playlist.json` 写自己的 mp3 直链，完全脱离接口

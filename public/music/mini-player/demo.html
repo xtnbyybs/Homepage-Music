@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>vue-mini-player 试跑</title>
+<link rel="stylesheet" href="index.bundle.css">
+<link rel="stylesheet" href="theme.css">
+<style>
+  body { margin: 0; min-height: 100vh; background: #0b0d14; color: #e9edf5;
+         font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 60px 22px; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  p { color: #8f98ad; font-size: 14px; line-height: 1.9; margin: 0 0 18px; }
+  button { padding: 10px 18px; border-radius: 10px; border: 1px solid #2a3040;
+           background: #1a1f2b; color: #e9edf5; font: inherit; cursor: pointer; margin-right: 8px; }
+  code { background: #161a24; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>vue-mini-player · 本地试跑</h1>
+  <p>
+    右下角就是它。原包缺 <code>petite-vue</code> 依赖，直接引会白屏报错，
+    这里已经补上（<code>petite-vue.iife.js</code>）。
+  </p>
+  <p>
+    默认音量被写死成 <code>0.1</code>，不调会以为没声音。
+  </p>
+  <button onclick="playTest(1)">播放 A</button>
+  <button onclick="playTest(2)">播放 B</button>
+  <button onclick="window._PlayerCore.SwitchMute()">静音切换</button>
+  <button onclick="window._PlayerCore.NextSong()">下一首</button>
+</div>
+
+<script src="petite-vue.iife.js"></script>
+<script src="index.bundle.js"></script>
+<script src="integrate.js"></script>
+<script>
+  // 用适配层灌曲目（字段：name / url）
+  MiniPlayer.attach([
+    { name: '测试音 A（440Hz）', url: 'tone-a.wav' },
+    { name: '测试音 B（523Hz）', url: 'tone-b.wav' }
+  ], { volume: 0.8 });
+
+  function playTest(id) {
+    MiniPlayer.core().PlaySelectSong(id);
+  }
+
+  // 3) 观察播放状态
+  window._PlayerCore.e.addEventListener('play', function () {
+    console.log('[demo] playing:', window._PlayerCore.CurrentSongId);
+  });
+</script>
+</body>
+</html>

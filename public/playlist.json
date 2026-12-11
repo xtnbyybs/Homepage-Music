@@ -1,0 +1,4 @@
+{
+  "_note": "不想部署代理：把每条写成 {name, singer, url}，url 放 mp3 直链即可。有 apiBase 时这里可以留空。",
+  "songs": []
+}
