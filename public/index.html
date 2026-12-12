@@ -1414,6 +1414,7 @@ var MUSIC_CONFIG = {
   apiBase: 'auto',             // 'auto' = 同源 /api（部署到 Cloudflare 时用这个）
                                // 或填完整地址 'https://xxx.workers.dev'；'' = 不启用代理
   playlistUrl: 'playlist.json',
+  fallbackUrl: 'playlist.json',   // 接口拿不到地址时，按歌名到这里找本地音频
   defaultSpecial: '118804',     // 默认公开歌单（古风纯音，免费曲较多）；换成你自己的歌单 ID 即可
   spectrum: false,             // true 需要音频可跨域（见 MUSIC.md）
   ui: 'panel',                 // 'panel' = 全屏播放器（默认）；'mini' = vue-mini-player 悬浮条
@@ -1549,6 +1550,8 @@ var MUSIC_CONFIG = {
     var start = function (url) {
       song.url = url;
       S.fail = 0;
+      // 恢复副标题（前面可能被「解析中…」覆盖过）
+      el.plSub.textContent = (song.singer || '未知歌手') + (song.local ? ' · 本地音源' : '');
       AU.src = url;
       if (opts.auto) {
         AU.play().then(function () {
@@ -1583,30 +1586,86 @@ var MUSIC_CONFIG = {
     }
 
     el.plSub.textContent = '解析中…';
+
+    /** 接口失败/受限时统一走本地兜底 */
+    var useLocal = function (why) {
+      return loadFallback().then(function () {
+        var hit = findLocal(song);
+        if (hit) {
+          song.locked = false;
+          song.local = true;
+          song.cover = song.cover || hit.cover || '';
+          start(hit.url);
+          return true;
+        }
+        // 本地也没有 → 跳过
+        song.locked = true;
+        stopAudio();
+        renderMeta(song);
+        S.fail = (S.fail || 0) + 1;
+        if (S.fail > 6) {
+          toast('连续几首都播不了：检查接口或本地 audio 目录', 3200);
+          return true;
+        }
+        toast(why, 1600);
+        if (opts.auto) setTimeout(function () { playAt(nextIdx(1), { auto: true }); }, 800);
+        return true;
+      });
+    };
+
     fetch(api('/song?hash=' + encodeURIComponent(song.hash)))
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (d.cover) song.cover = d.cover;
         if (d.dur) song.dur = d.dur;
-        if (d.url) {
-          start(d.url);
-        } else {
-          song.locked = true;
-          stopAudio();
-          renderMeta(song);
-          S.fail = (S.fail || 0) + 1;
-          if (S.fail > 6) {
-            toast('连续几首都受限：配好 KUGOU_COOKIE，或换一个免费歌单', 3200);
-            return;
-          }
-          toast(d.locked ? '这首有版权限制，自动跳过' : '没拿到播放地址', 1500);
-          if (opts.auto) setTimeout(function () { playAt(nextIdx(1), { auto: true }); }, 900);
-        }
+        if (d.url) { start(d.url); return; }
+        return useLocal(d.locked ? '这首有版权限制，试本地音源' : '没拿到播放地址，试本地音源');
       })
       .catch(function () {
-        setPlaying(false);
-        toast('接口请求失败，检查 apiBase 是否可访问');
+        return useLocal('接口不通，切本地音源');
       });
+  }
+
+  /* ── 本地兜底：接口挂了 / 会员曲播不了，就找同名本地音频 ── */
+  var FB = { list: [], loaded: false, loading: null };
+
+  function normName(x) {
+    return String(x || '')
+      .toLowerCase()
+      .replace(/\s*[\(（][^\)）]*[\)）]\s*/g, '')   // 去掉括号里的版本说明
+      .replace(/[\s\-_\.·、,，]/g, '')
+      .replace(/(dj|remix|版|live)/g, '');
+  }
+
+  function loadFallback() {
+    if (FB.loading) return FB.loading;
+    FB.loading = fetch(MUSIC_CONFIG.fallbackUrl, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : { songs: [] }; })
+      .then(function (d) {
+        FB.list = (d.songs || []).filter(function (s) { return s && s.url; });
+        FB.loaded = true;
+        return FB.list;
+      })
+      .catch(function () { FB.list = []; FB.loaded = true; return FB.list; });
+    return FB.loading;
+  }
+
+  /** 在本地表里找同名歌；找不到返回 null */
+  function findLocal(song) {
+    if (!song || !FB.list.length) return null;
+    var target = normName(song.name);
+    if (!target) return null;
+
+    // 1) 名字完全一致
+    for (var i = 0; i < FB.list.length; i++) {
+      if (normName(FB.list[i].name) === target) return FB.list[i];
+    }
+    // 2) 互相包含（「起风了」能匹配「起风了 (Live)」）
+    for (var j = 0; j < FB.list.length; j++) {
+      var n = normName(FB.list[j].name);
+      if (n && (n.indexOf(target) > -1 || target.indexOf(n) > -1)) return FB.list[j];
+    }
+    return null;
   }
 
   /* 解析播放地址：供自研播放器和 mini-player 共用 */
@@ -1614,8 +1673,20 @@ var MUSIC_CONFIG = {
     if (!hasApi() || !hash) return Promise.resolve(null);
     return fetch(api('/song?hash=' + encodeURIComponent(hash)))
       .then(function (r) { return r.json(); })
-      .then(function (d) { return { url: d.url || '', cover: d.cover || '', dur: d.dur || 0 }; })
-      .catch(function () { return null; });
+      .then(function (d) {
+        if (d && d.url) return { url: d.url, cover: d.cover || '', dur: d.dur || 0 };
+        // 接口给不出地址 → 找本地同款
+        return loadFallback().then(function () {
+          var hit = findLocal({ name: d && d.name });
+          return hit ? { url: hit.url, cover: hit.cover || '', dur: hit.dur || 0, local: true } : null;
+        });
+      })
+      .catch(function () {
+        // 接口直接挂了 → 也走本地
+        return loadFallback().then(function () {
+          return null;   // 没有歌名信息，交给调用方按当前曲目再匹配
+        });
+      });
   }
 
   /* mini-player 挂载（只在 ui==='mini' 时） */
@@ -2137,8 +2208,11 @@ var MUSIC_CONFIG = {
   /* ── 首屏：恢复音量，等用户点「音乐」再加载歌单 ── */
   AU.volume = S.vol;
   paintProgress();
-  // 静默预取歌单：只做准备，不自动出声
-  setTimeout(function () { loadPlaylist(false); }, 700);
+  // 静默预取：歌单 + 本地兜底表
+  setTimeout(function () {
+    loadPlaylist(false);
+    loadFallback();
+  }, 700);
 })();
 
 </script>

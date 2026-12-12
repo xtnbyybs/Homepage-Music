@@ -1,4 +1,94 @@
 {
-  "_note": "不想部署代理：把每条写成 {name, singer, url}，url 放 mp3 直链即可。有 apiBase 时这里可以留空。",
-  "songs": []
+  "songs": [
+    {
+      "name": "心之火",
+      "singer": "DJ神海",
+      "url": "/audio/01-xin-zhi-huo.mp3",
+      "dur": 225070
+    },
+    {
+      "name": "曾经",
+      "singer": "",
+      "url": "/audio/02-cengjing.mp3",
+      "dur": 403000
+    },
+    {
+      "name": "绿色",
+      "singer": "",
+      "url": "/audio/03-lvse.mp3",
+      "dur": 269590
+    },
+    {
+      "name": "起风了",
+      "singer": "",
+      "url": "/audio/04-qifengle.mp3",
+      "dur": 325870
+    },
+    {
+      "name": "时空",
+      "singer": "",
+      "url": "/audio/05-shikong.mp3",
+      "dur": 183090
+    },
+    {
+      "name": "桃花诺",
+      "singer": "",
+      "url": "/audio/06-taohuanuo.mp3",
+      "dur": 219780
+    },
+    {
+      "name": "天使",
+      "singer": "",
+      "url": "/audio/07-tianshi.mp3",
+      "dur": 220079
+    },
+    {
+      "name": "幽静",
+      "singer": "",
+      "url": "/audio/08-youjing.mp3",
+      "dur": 218870
+    },
+    {
+      "name": "知迷不悟",
+      "singer": "",
+      "url": "/audio/09-zhimibuwu.mp3",
+      "dur": 245620
+    },
+    {
+      "name": "无人之岛",
+      "singer": "任然",
+      "url": "/audio/10-wu-ren-zhi-dao.mp3",
+      "dur": 285230
+    },
+    {
+      "name": "春泥",
+      "singer": "余超颖",
+      "url": "/audio/11-chun-ni.mp3",
+      "dur": 240470
+    },
+    {
+      "name": "解药 (DJ Dae-辞安版)",
+      "singer": "孙紫晴",
+      "url": "/audio/12-jie-yao-dj-dae-ci-an-ban.mp3",
+      "dur": 262830
+    },
+    {
+      "name": "谁",
+      "singer": "洋澜一",
+      "url": "/audio/13-shui.mp3",
+      "dur": 219690
+    },
+    {
+      "name": "暖一杯茶",
+      "singer": "邵帅",
+      "url": "/audio/14-nuan-yi-bei-cha.mp3",
+      "dur": 243000
+    },
+    {
+      "name": "猜不透 (1.2x 释怀版)",
+      "singer": "陌贝儿",
+      "url": "/audio/15-cai-bu-tou-1.mp3",
+      "dur": 123140
+    }
+  ]
 }
