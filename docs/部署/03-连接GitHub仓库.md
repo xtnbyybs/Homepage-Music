@@ -161,6 +161,37 @@ ASSETS        静态资源
 **没有 `KV` 这一行** → `wrangler.toml` 出问题了，回第二步检查。
 两个都有 → 继续下一步。
 
+
+---
+
+## 构建成功但报 `Failed to match Worker name`
+
+完整报错：
+
+```
+▲ [WARNING] Failed to match Worker name. Your config file is using the Worker name
+"xxx", but the CI system expected "yyy". Overriding using the CI provided Worker name.
+```
+
+**原因**：控制台里的项目名和 `wrangler.toml` 的 `name` 不一致。
+
+**处理**：把 `wrangler.toml` 第 5 行的 `name` 改成和项目名一模一样，提交后重新部署。
+
+---
+
+## 构建报 `KV namespace 'REPLACE_WITH_YOUR_KV_ID' is not valid`（[code: 10042]）
+
+**原因**：Cloudflare 导入项目时会扫描配置里的 KV 绑定，如果你的仓库版本刚好是占位符，
+或者导入时跳过了资源选择，它就会拿占位符去部署。
+
+**处理二选一**：
+
+**A. 改仓库**（推荐）：确认 `wrangler.toml` 里的 `id` 是真值，提交推送，等自动构建。
+
+**B. 控制台绑**：Worker → 设置 → 绑定 → 添加 → KV 命名空间 → 变量名填 `KV` → 选你的 namespace → 保存 → 重新部署。
+
+绑完就不用管仓库里那行了，但建议还是把仓库改对，否则以后重新部署又踩一次。
+
 ---
 
 ## 完成后你的状态

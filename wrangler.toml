@@ -1,8 +1,11 @@
 # ══════════════════════════════════════════════════════════
 # 汤 · LOVE —— Cloudflare Workers 配置
 # 提交这个文件是安全的：里面没有密码，KV id 不算秘密。
+#
+# ⚠️ name 必须和控制台里创建 Worker 时的「项目名称」完全一致，
+#    不一致构建会报 "Failed to match Worker name" 并覆盖成项目名。
 # ══════════════════════════════════════════════════════════
-name = "tang-love"
+name = "homepage-music"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
 compatibility_flags = ["nodejs_compat"]
