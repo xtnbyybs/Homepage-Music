@@ -62,6 +62,9 @@
 - 后台 HMAC token 鉴权；Cookie 存 KV 且只回掩码
 - 28 项接口测试
 
+> `wrangler.toml` 里的 KV id 是作者自己的。**fork 后必须换成你的**，
+> 见 [部署流程](docs/部署流程.md) 第 2 步。
+
 ## 快速开始
 
 ```bash

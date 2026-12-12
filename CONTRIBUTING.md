@@ -100,7 +100,7 @@ git push origin fix/短描述
 ## 不要做的事
 
 - 别提交 `.dev.vars`、`.env`、Cookie、Token
-- 别把 `wrangler.toml` 里的 `id` 填成你自己的又提上来（用占位符）
+- `wrangler.toml` 里的 `id` 是作者自己的 KV，提 PR 时保持原值，别改成你的
 - 别改 `public/audio/` 里的音频（那是站点内容，不是代码）
 - 别为了过测试改测试
 - 别在同一个 PR 里混三件不相关的事
