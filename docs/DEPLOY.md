@@ -20,7 +20,7 @@ deploy/
 ```
 
 页面和接口同源（`/api/*`），所以 `index.html` 里的 `apiBase: 'auto'` **不用改**，
-部署完直接能搜歌、播歌、显示歌词。
+部署完直接能搜歌、播歌、显示歌词。只建一个 Worker，不需要 Pages。
 
 ---
 
@@ -107,36 +107,18 @@ asset:<hash>    头像等图片（≤600KB，按内容哈希命名，重复上�
 
 ---
 
-## 方式 B：不装命令行，拖拽上传
+## 方式 B：控制台创建（不装命令行）
 
-拆成两个 Cloudflare 产品，各点几下：
+只建一个 Worker，页面和接口都在里面。
 
-### 1) 页面 → Cloudflare Pages
+1. **Workers & Pages** → **Create** → **Workers** 标签 → **Create Worker**
+2. 取名 `tang-love` → **Deploy**（先建空的）
+3. 进 **Settings → Bindings → Add → KV namespace**，变量名填 `KV`，选你建的 namespace
+4. **Settings → Variables and Secrets** 加 `ADMIN_PASSWORD`、`ADMIN_SECRET`（类型 Secret）
+5. 回 **Deployments** → 最新版本 **⋯** → **Redeploy**
+6. 把仓库接到这个 Worker：**Settings → Build → Connect**，Build command `npm ci`，Deploy command `npx wrangler deploy`
 
-1. 把 `deploy/public/` 整个目录压成 zip
-2. 打开 <https://dash.cloudflare.com> → **Workers & Pages** → **Create** → **Pages** → **Upload assets**
-3. 起个名字（比如 `tang-love`），把 zip 拖进去 → Deploy
-4. 得到 `https://tang-love.pages.dev`
-
-### 2) 接口 → Workers
-
-1. **Create** → **Worker** → 起名 `tang-love-api` → Deploy
-2. **Edit code**，把 `src/index.js` 整个粘进去（覆盖默认代码）→ Deploy
-3. 得到 `https://tang-love-api.<子域>.workers.dev`
-4. 打开 `https://tang-love-api.<子域>.workers.dev/api/ping` 确认返回 `{"ok":true}`
-
-### 3) 把两者接起来
-
-改页面里的 `apiBase`（在 Pages 项目里重新上传 index.html）：
-
-```js
-// index.html 第 1382 行
-apiBase: 'https://tang-love-api.<你的子域>.workers.dev',
-```
-
-Worker 已经带了 `Access-Control-Allow-Origin: *`，跨域没问题。
-
----
+不用 Pages，`apiBase` 保持 `'auto'`。
 
 ## 方式 C：连 GitHub 自动部署
 

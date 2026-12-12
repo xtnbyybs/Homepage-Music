@@ -4,7 +4,7 @@
 
 个人主页 · 音乐播放器 · 后台管理
 
-一条命令部署到 Cloudflare Workers，页面与接口同源。
+部署到 Cloudflare Workers：一个 Worker 同时托管页面和接口，同源、无跨域、不用 Pages。
 
 </div>
 
@@ -16,6 +16,7 @@
 - **音乐**：酷狗搜索 / 歌单导入 / 滚动歌词 / 锁屏控制 / 睡眠定时 / 分享卡
 - **后台**：`/admin.html`，改文案、换头像、调配色、开关特效、增删歌曲
 - **存储**：Cloudflare KV，改动即时生效，不用重新部署
+- **单 Worker**：页面 + 接口 + 后台全在一个 Worker 里，走 Static Assets，不需要 Pages
 - **零依赖**：不需要框架、不需要数据库、不需要服务器
 
 ## 部署
@@ -56,10 +57,11 @@ npx wrangler deploy
 
 ## 连 Git 自动部署
 
-推上去之后，让 Cloudflare 跟着仓库走：
+推上去之后，让 Cloudflare 跟着仓库走（**只建一个 Worker，不用 Pages**）：
 
-1. [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages** → **Create**
-2. **Import a repository** → 选这个仓库
+1. 先建 KV：**Workers & Pages** → **KV** 标签 → **Create namespace** → 名字 `tang-love`，
+   把 ID 填进 `wrangler.toml`
+2. **Workers & Pages** → **Create** → **Workers** 标签 → **Import a repository** → 选这个仓库
 3. 构建配置：
    - Build command: `npm ci`
    - Deploy command: `npx wrangler deploy`

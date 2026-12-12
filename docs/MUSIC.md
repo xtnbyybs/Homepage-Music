@@ -22,7 +22,7 @@
 
 ## 二、路线 A：部署代理（推荐，能搜歌 + 播你的收藏）
 
-1. 打开 <https://dash.cloudflare.com> → **Workers & Pages** → **Create** → **Worker**
+1. 打开 <https://dash.cloudflare.com> → **Workers & Pages** → **Create** → **Workers** 标签 → **Create Worker**
 2. 把 `music/worker.js` 全部内容粘进去 → **Deploy**
 3. 记下地址，例如 `https://kugou.xxxx.workers.dev`
 4. （想播会员歌才需要）**Settings → Variables and Secrets** 加一个变量：
