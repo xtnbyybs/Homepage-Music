@@ -1,9 +1,11 @@
 name: Deploy to Cloudflare Workers
 
-# 触发条件：推到 main 分支，或手动在 Actions 页面点运行
+# 目前只在手动点「Run workflow」时运行，push 不会自动部署。
+# 以后想改成推送即部署：把下面 on: 段换成
+#   on:
+#     push:
+#       branches: [main]
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
