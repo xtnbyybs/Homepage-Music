@@ -89,6 +89,20 @@
       "singer": "陌贝儿",
       "url": "/audio/15-cai-bu-tou-1.mp3",
       "dur": 123140
+    },
+    {
+      "name": "游京 (我闻着饼香)",
+      "singer": "天空",
+      "url": "/audio/16-you-jing.mp3",
+      "dur": 253800,
+      "note": "原唱 Dj阿农 版为付费曲，此处为同曲免费版"
+    },
+    {
+      "name": "失控 (DJ版)",
+      "singer": "井迪",
+      "url": "/audio/17-shi-kong.mp3",
+      "dur": 245700,
+      "note": "原唱井迪儿版为付费曲，此处为变速版"
     }
   ]
 }
