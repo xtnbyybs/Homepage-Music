@@ -13,7 +13,7 @@ export const DEFAULT_SITE = {
   qq: '',
   colors: { accent: '#8a8bff', accent2: '#45d8e0', accent3: '#ff7ab6' },
   effects: {
-    splash: true,        // 开屏动画
+    splash: false,       // 开屏动画（默认关，后台可开）
     clickFx: true,       // 点击迸发小光点
     tilt: true,          // 头像 3D 跟随鼠标
     particles: false,
@@ -27,29 +27,20 @@ export const DEFAULT_SITE = {
     defaultSpecial: '118804',
     autoplay: false,
   },
+  // 以下三组只留一条示例，fork 的人自己加
   socials: [
-    { kind: 'github', label: 'GitHub', url: 'https://github.com/xtnbyybs', primary: true },
-    { kind: 'twitter', label: 'Twitter', url: 'https://x.com/xtag228995' },
-    { kind: 'mail', label: '发邮件', url: 'mailto:xtbynb@qq.com' },
+    { kind: 'github', label: 'GitHub', url: 'https://github.com/yourname', primary: true },
   ],
   projects: [
     {
-      title: '汤的 mail',
-      desc: 'Cloud Mail 是一个 Serverless 响应式邮箱服务，支持邮件发送。',
-      url: 'https://mail.915161.xyz/',
-      tags: ['前端', '后端', 'Vue', 'JS'],
-    },
-    {
-      title: '我的博客',
-      desc: '在这里记录我的技术学习日常、代码探索和生活碎碎念。',
-      url: 'http://www.915161.xyz',
-      tags: ['Blog', '日常记录', '前端'],
+      title: '示例项目',
+      desc: '一句话介绍这个项目，后台可以改。',
+      url: '#',
+      tags: ['标签'],
     },
   ],
   skills: [
-    { emoji: '🎮', text: '玩' },
-    { emoji: '🍜', text: '吃' },
-    { emoji: '🧋', text: '喝' },
+    { emoji: '✨', text: '技能' },
   ],
   updatedAt: 0,
 };
@@ -61,6 +52,12 @@ const str = (v, max, fallback = '') => {
 };
 
 const arr = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
+
+/** 支持的社交平台 */
+export const SOCIAL_KINDS = [
+  'github', 'twitter', 'bilibili', 'weibo', 'xiaohongshu', 'douyin',
+  'telegram', 'qq', 'wechat', 'mail', 'netease', 'zhihu', 'link',
+];
 
 export function normalizeSite(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
@@ -96,19 +93,19 @@ export function normalizeSite(raw) {
       defaultSpecial: str(pl.defaultSpecial, 20, d.player.defaultSpecial).replace(/\D/g, '') || d.player.defaultSpecial,
       autoplay: !!pl.autoplay,
     },
-    socials: arr(r.socials, 6).map((s) => ({
-      kind: str(s && s.kind, 20, 'link'),
+    socials: arr(r.socials, 8).map((s) => ({
+      kind: SOCIAL_KINDS.indexOf(s && s.kind) > -1 ? s.kind : 'link',
       label: str(s && s.label, 30, '链接'),
       url: str(s && s.url, 300, '#'),
       primary: !!(s && s.primary),
     })),
-    projects: arr(r.projects, 8).map((p) => ({
+    projects: arr(r.projects, 12).map((p) => ({
       title: str(p && p.title, 60, '未命名'),
       desc: str(p && p.desc, 300, ''),
       url: str(p && p.url, 300, '#'),
       tags: arr(p && p.tags, 8).map((t) => str(t, 20)).filter(Boolean),
     })),
-    skills: arr(r.skills, 12).map((s) => ({
+    skills: arr(r.skills, 20).map((s) => ({
       emoji: str(s && s.emoji, 8, '✨'),
       text: str(s && s.text, 20, '技能'),
     })),

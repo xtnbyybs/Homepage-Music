@@ -336,7 +336,8 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
     <div class="card">
       <h2>社交按钮</h2>
       <div id="socialList"></div>
-      <p class="hint">地址支持 mailto: / https: / 相对路径；勾「主按钮」会用渐变实心样式</p>
+      <button class="btn" id="addSocial" style="margin-top:10px">+ 加一个按钮</button>
+      <p class="hint">地址支持 mailto: / https: / 相对路径；勾「主按钮」会用渐变实心样式。最多 8 个。</p>
     </div>
   </section>
 </div>
@@ -749,14 +750,72 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
     }).join('') || '<div class="empty">还没有标签</div>';
   }
 
+  /* ── 社交平台 ── */
+  var PLATFORMS = [
+    { kind: 'github',      name: 'GitHub',    ph: 'https://github.com/你的用户名' },
+    { kind: 'twitter',     name: 'X / Twitter', ph: 'https://x.com/你的用户名' },
+    { kind: 'bilibili',    name: '哔哩哔哩',   ph: 'https://space.bilibili.com/你的UID' },
+    { kind: 'weibo',       name: '微博',      ph: 'https://weibo.com/u/你的ID' },
+    { kind: 'xiaohongshu', name: '小红书',    ph: 'https://www.xiaohongshu.com/user/profile/你的ID' },
+    { kind: 'douyin',      name: '抖音',      ph: 'https://www.douyin.com/user/你的ID' },
+    { kind: 'telegram',    name: 'Telegram',  ph: 'https://t.me/你的用户名' },
+    { kind: 'qq',          name: 'QQ',        ph: 'https://qm.qq.com/q/群号' },
+    { kind: 'wechat',      name: '微信',      ph: '#（写微信号或二维码链接）' },
+    { kind: 'mail',        name: '邮箱',      ph: 'mailto:you@example.com' },
+    { kind: 'netease',     name: '网易云音乐', ph: 'https://music.163.com/#/user/home?id=你的ID' },
+    { kind: 'zhihu',       name: '知乎',      ph: 'https://www.zhihu.com/people/你的ID' },
+    { kind: 'link',        name: '自定义链接', ph: 'https://...' },
+  ];
+  var KIND_NAME = {};
+  PLATFORMS.forEach(function (p) { KIND_NAME[p.kind] = p.name; });
+
   function renderSocials() {
+    if (!site.socials) site.socials = [];
     $('socialList').innerHTML = site.socials.map(function (s, i) {
-      return '<div class="row two" style="margin-bottom:8px">' +
-        '<input data-so="' + i + '.label" value="' + esc(s.label) + '" placeholder="按钮文字">' +
-        '<div style="display:flex;gap:8px"><input data-so="' + i + '.url" value="' + esc(s.url) + '" placeholder="链接">' +
-        '<button class="btn danger" data-delso="' + i + '">✕</button></div></div>';
+      var opts = PLATFORMS.map(function (p) {
+        return '<option value="' + p.kind + '"' + (p.kind === s.kind ? ' selected' : '') + '>' +
+          p.name + '</option>';
+      }).join('');
+      var meta = PLATFORMS.filter(function (p) { return p.kind === s.kind; })[0] || PLATFORMS[PLATFORMS.length - 1];
+      return '<div class="row" style="margin-bottom:10px;gap:8px">' +
+        '<div style="display:flex;gap:8px;align-items:center">' +
+          '<select data-so="' + i + '.kind" data-kind-select="' + i + '" style="width:auto;flex:none">' + opts + '</select>' +
+          '<input data-so="' + i + '.label" value="' + esc(s.label) + '" placeholder="按钮文字" style="width:auto;flex:1">' +
+          '<label style="display:flex;align-items:center;gap:5px;margin:0;white-space:nowrap;font-size:12px">' +
+            '<input type="checkbox" data-so="' + i + '.primary"' + (s.primary ? ' checked' : '') + ' style="width:auto">' +
+            '主按钮</label>' +
+          '<button class="btn danger" data-delso="' + i + '" style="flex:none">✕</button>' +
+        '</div>' +
+        '<input data-so="' + i + '.url" value="' + esc(s.url) + '" placeholder="' + esc(meta.ph) + '">' +
+      '</div>';
     }).join('') || '<div class="empty">还没有按钮</div>';
   }
+
+  /* 切换平台时，如果文字还是旧默认名，自动改成新平台名 */
+  document.addEventListener('change', function (e) {
+    var sel = e.target.closest('select[data-kind-select]');
+    if (!sel) return;
+    var i = Number(sel.getAttribute('data-kind-select'));
+    var item = site.socials[i];
+    if (!item) return;
+    var newKind = sel.value;
+    var newName = KIND_NAME[newKind] || '链接';
+
+    // 只要当前文字是「某个平台的默认名」，就跟着换
+    var isDefault = !item.label || PLATFORMS.some(function (p) { return p.name === item.label; });
+
+    item.kind = newKind;
+    if (isDefault) item.label = newName;
+    // 切换平台时同步更新提示文字
+    var box = sel.closest('.row');
+    var urlInput = box && box.querySelector('input[data-so$=".url"]');
+    var meta = PLATFORMS.filter(function (p) { return p.kind === newKind; })[0];
+    if (urlInput && meta) urlInput.setAttribute('placeholder', meta.ph);
+
+    // 只重绘文字框，避免焦点丢失
+    var labelInput = box && box.querySelector('input[data-so$=".label"]');
+    if (labelInput) labelInput.value = item.label;
+  });
 
   document.addEventListener('input', function (e) {
     var el = e.target;
@@ -771,7 +830,7 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
       site.skills[idx][key] = el.value;
     } else if (so) {
       idx = +so.split('.')[0]; key = so.split('.')[1];
-      site.socials[idx][key] = el.value;
+      site.socials[idx][key] = el.type === 'checkbox' ? el.checked : el.value;
     }
   });
 
@@ -787,6 +846,12 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
   $('addProject').onclick = function () {
     site.projects.push({ title: '', desc: '', url: '', tags: [] });
     renderProjects();
+  };
+  $('addSocial').onclick = function () {
+    if (!site.socials) site.socials = [];
+    if (site.socials.length >= 8) return toast('最多 8 个', 'bad');
+    site.socials.push({ kind: 'github', label: 'GitHub', url: '', primary: site.socials.length === 0 });
+    renderSocials();
   };
   $('addSkill').onclick = function () {
     site.skills.push({ emoji: '✨', text: '' });
