@@ -573,8 +573,9 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
       }
       $('result').innerHTML = list.map(function (s, i) {
         var tag = s.source === 'netease' ? '网易' : '酷狗';
-        var mark = s.playable ? '' : ' <em style="color:#ff6b81;font-style:normal">会员</em>';
-        return '<div class="r" style="' + (s.playable ? '' : 'opacity:.55') + '">' +
+        var mark = s.playable === true ? ' <em style="color:#35d07f;font-style:normal">可播</em>'
+                 : s.playable === false ? ' <em style="color:#ff6b81;font-style:normal">受限</em>' : '';
+        return '<div class="r" style="' + (s.playable === false ? 'opacity:.55' : '') + '">' +
           '<em style="font-style:normal;font-size:10px;padding:0 4px;border-radius:4px;' +
           'background:rgba(255,255,255,.08);color:#8f98ad;margin-right:6px">' + tag + '</em>' +
           '<span>' + esc(s.name) + ' — ' + esc(s.singer) + mark + '</span>' +

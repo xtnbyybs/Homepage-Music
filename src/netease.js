@@ -36,30 +36,64 @@ const j = (data, status = 200) =>
   });
 
 /** 搜索 */
-export async function searchNetease(kw, n = 20, env) {
+export async function searchNetease(kw, n = 20, env, wantRaw = false) {
+  // cloudsearch/pc 比 /web 稳定，且带专辑封面（al.picUrl）
   const url =
-    'https://music.163.com/api/search/get/web' +
+    'https://music.163.com/api/cloudsearch/pc' +
     `?s=${encodeURIComponent(kw)}&type=1&limit=${n}&offset=0`;
 
-  const r = await fetch(url, { headers: headFor(await cookieOf(env)), cf: { cacheTtl: 120 } });
-  if (!r.ok) throw new Error('netease search ' + r.status);
+  let r;
+  try {
+    r = await fetch(url, { headers: headFor(await cookieOf(env)), cf: { cacheTtl: 120 } });
+  } catch (e) {
+    const err = new Error('fetch_failed: ' + ((e && e.message) || e));
+    err.stage = 'fetch';
+    throw err;
+  }
+  if (!r.ok) {
+    const body = await r.text().catch(() => '');
+    const err = new Error('http_' + r.status + ' ' + body.slice(0, 120));
+    err.stage = 'status';
+    err.status = r.status;
+    throw err;
+  }
 
-  const d = await r.json();
+  let d;
+  try {
+    d = await r.json();
+  } catch (e) {
+    const text = await r.text().catch(() => '');
+    const err = new Error('bad_json: ' + text.slice(0, 120));
+    err.stage = 'json';
+    throw err;
+  }
   const songs = d?.result?.songs || [];
+
+  if (wantRaw) {
+    return {
+      raw: JSON.stringify(d).slice(0, 400),
+      keys: Object.keys(d || {}),
+      code: d && d.code,
+      list: songs.map((s) => ({ id: s.id, name: s.name, fee: s.fee })),
+    };
+  }
 
   return songs.map((s) => {
     const fee = s.fee ?? 0;
+    const ar = s.ar || s.artists || [];
+    const al = s.al || s.album || {};
+    const cover = (al.picUrl || ar[0]?.img1v1Url || '').replace(/^http:/, 'https:');
     return {
       source: 'netease',
       id: String(s.id),
       name: s.name || '',
-      singer: (s.artists || []).map((a) => a.name).join('、'),
-      album: s.album?.name || '',
-      dur: s.duration || 0,
+      singer: ar.map((a) => a.name).filter(Boolean).join('、'),
+      album: al.name || '',
+      dur: s.dt || s.duration || 0,
       // fee 1 = 会员专享；0 和 8 通常是免费
       playable: fee !== 1,
       fee,
-      cover: (s.artists?.[0]?.img1v1Url || '').replace(/^http:/, 'https:'),
+      cover,
     };
   });
 }

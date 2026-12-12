@@ -58,6 +58,22 @@ async function searchKugou(kw, n, qs, env) {
   }));
 }
 
+/** 验证一首歌是否真能拿到地址（并发跑，最多 MAX 条） */
+async function verifyOne(item, env) {
+  try {
+    if (item.source === 'netease') {
+      const r = await resolveNetease(item.id, env);
+      return !r.locked;
+    }
+    const q = new URLSearchParams({ hash: item.hash });
+    const r = await handleKugou('/song', q, env || {});
+    const d = await r.json();
+    return !!d.url;
+  } catch (e) {
+    return false;
+  }
+}
+
 /** 聚合搜索 */
 async function searchMulti(kw, n, src, qs, env) {
   const want = (src || 'all').toLowerCase();
@@ -65,8 +81,15 @@ async function searchMulti(kw, n, src, qs, env) {
   if (want === 'all' || want === 'kugou') {
     tasks.push(searchKugou(kw, n, qs, env).catch(() => []));
   }
+  const dbg = qs.get('debug') === '1';
+  const errs = {};
   if (want === 'all' || want === 'netease') {
-    tasks.push(searchNetease(kw, n, env).catch(() => []));
+    tasks.push(
+      searchNetease(kw, n, env).catch((e) => {
+        errs.netease = { msg: (e && e.message) || String(e), stage: (e && e.stage) || '', status: (e && e.status) || 0 };
+        return [];
+      })
+    );
   }
 
   const groups = await Promise.all(tasks);
@@ -82,18 +105,43 @@ async function searchMulti(kw, n, src, qs, env) {
   }
   list = Array.from(seen.values());
 
-  // 可播的排前面
-  list.sort((a, b) => (b.playable ? 1 : 0) - (a.playable ? 1 : 0));
+  // 搜索返回的付费标记不可靠（酷狗常把付费曲标成 pay_type=0），
+  // 必须逐条实测：playable = true 已验证可播 / false 受限 / null 未验证
+  list.forEach((x) => { x.guess = x.playable; x.playable = null; });
 
-  return json({
+  const MAX = 15;
+  const BATCH = 5;
+  const todo = list.slice(0, MAX);
+  for (let i = 0; i < todo.length; i += BATCH) {
+    const chunk = todo.slice(i, i + BATCH);
+    const flags = await Promise.all(chunk.map((x) => verifyOne(x, env)));
+    chunk.forEach((x, j) => { x.playable = flags[j]; x.verified = true; });
+  }
+
+  // 排序：可播 → 未验证 → 受限
+  const rank = (x) => (x.playable === true ? 0 : x.playable === null ? 1 : 2);
+  list.sort((a, b) => rank(a) - rank(b));
+
+  const out = {
     list,
     counts: {
       total: list.length,
-      playable: list.filter((x) => x.playable).length,
+      playable: list.filter((x) => x.playable === true).length,
+      blocked: list.filter((x) => x.playable === false).length,
+      unknown: list.filter((x) => x.playable === null).length,
       kugou: list.filter((x) => x.source === 'kugou').length,
       netease: list.filter((x) => x.source === 'netease').length,
     },
-  });
+  };
+  if (dbg && Object.keys(errs).length) out.errors = errs;
+  if (dbg) {
+    try {
+      out.raw = await searchNetease(kw, 2, env, true);
+    } catch (e) {
+      out.rawError = (e && e.message) || String(e);
+    }
+  }
+  return json(out);
 }
 
 export default {

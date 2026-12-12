@@ -2076,8 +2076,8 @@ var MUSIC_CONFIG = {
         if (!list.length) { el.npList.innerHTML = '<p class="lrc empty" style="padding:30px 0">没搜到</p>'; return; }
         el.npList.innerHTML = list.map(function (s, idx) {
           var tag = s.source === 'netease' ? '网易' : '酷狗';
-          return '<div class="song' + (s.playable ? '' : ' off') + '" data-add="' + idx + '">' +
-            '<span class="n">' + (s.playable ? '+' : '·') + '</span>' +
+          return '<div class="song' + (s.playable === false ? ' off' : '') + '" data-add="' + idx + '">' +
+            '<span class="n">' + (s.playable === false ? '·' : '+') + '</span>' +
             '<span class="t"><b>' + escapeHtml(s.name) + '</b>' +
             '<small><em class="src">' + tag + '</em>' + escapeHtml(s.singer) + '</small></span>' +
             '</div>';
