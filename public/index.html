@@ -928,6 +928,9 @@ body.fx-spot #fx-spot { opacity: 1; }
 .song .t b { display: block; font-size: 13.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .song .t small { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .song .lock { font-size: 10.5px; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; }
+.song.off { opacity: .55; }
+.song .src { font-style: normal; font-size: 10px; padding: 0 4px; margin-right: 5px;
+  border-radius: 4px; background: var(--surface-2); color: var(--muted); }
 
 /* 提示条 */
 .toast {
@@ -1613,7 +1616,10 @@ var MUSIC_CONFIG = {
       });
     };
 
-    fetch(api('/song?hash=' + encodeURIComponent(song.hash)))
+    var qs2 = song.source === 'netease'
+      ? '/song?source=netease&id=' + encodeURIComponent(song.id)
+      : '/song?hash=' + encodeURIComponent(song.hash);
+    fetch(api(qs2))
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (d.cover) song.cover = d.cover;
@@ -1669,9 +1675,14 @@ var MUSIC_CONFIG = {
   }
 
   /* 解析播放地址：供自研播放器和 mini-player 共用 */
-  function resolveUrl(hash) {
-    if (!hasApi() || !hash) return Promise.resolve(null);
-    return fetch(api('/song?hash=' + encodeURIComponent(hash)))
+  function resolveUrl(hash, source, id) {
+    if (!hasApi()) return Promise.resolve(null);
+    var key = source === 'netease' ? id : hash;
+    if (!key) return Promise.resolve(null);
+    var q = source === 'netease'
+      ? '/song?source=netease&id=' + encodeURIComponent(key)
+      : '/song?hash=' + encodeURIComponent(key);
+    return fetch(api(q))
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (d && d.url) return { url: d.url, cover: d.cover || '', dur: d.dur || 0 };
@@ -1716,7 +1727,7 @@ var MUSIC_CONFIG = {
           if (!window.MiniPlayer) return;
           window.MiniPlayer.attach(S.queue, {
             apiBase: apiBase(),
-            resolve: resolveUrl,
+            resolve: function (h) { var s = S.current; return resolveUrl(h, s && s.source, s && s.id); },
             volume: S.vol
           });
         });
@@ -1844,13 +1855,26 @@ var MUSIC_CONFIG = {
   el.npList.addEventListener('click', function (e) {
     var row = e.target.closest('.song');
     if (!row) return;
+    // 搜索结果没有 data-i（带 data-add），交给它自己的加歌处理器，别在这里乱播
+    if (row.hasAttribute('data-add') || !row.hasAttribute('data-i')) return;
     playAt(Number(row.getAttribute('data-i')), { auto: true });
   });
 
   /* ── 加载歌单 ── */
   function loadPlaylist(autoplay) {
     var finish = function (list, from) {
-      S.queue = (list || []).filter(function (s) { return s && (s.hash || s.url); });
+      var incoming = (list || []).filter(function (s) { return s && (s.hash || s.url || s.id); });
+      // 用户已经手动加过歌 → 保留他的，别整个覆盖掉
+      var mine = S.queue.filter(function (s) { return s._mine; });
+      if (mine.length) {
+        var curSong = S.current;
+        S.queue = incoming.concat(mine);
+        S.i = curSong ? S.queue.indexOf(curSong) : -1;
+        if (S.i < 0) S.i = S.queue.length - mine.length;
+        renderList();
+        return;
+      }
+      S.queue = incoming;
       if (!S.queue.length) {
         el.pl.classList.add('show');
         document.body.classList.add('pl-on');
@@ -2048,15 +2072,22 @@ var MUSIC_CONFIG = {
         var list = (d && d.list) || [];
         if (!list.length) { el.npList.innerHTML = '<p class="lrc empty" style="padding:30px 0">没搜到</p>'; return; }
         el.npList.innerHTML = list.map(function (s, idx) {
-          return '<div class="song" data-add="' + idx + '">' +
-            '<span class="n">+</span>' +
-            '<span class="t"><b>' + escapeHtml(s.name) + '</b><small>' + escapeHtml(s.singer) + '</small></span>' +
+          var tag = s.source === 'netease' ? '网易' : '酷狗';
+          return '<div class="song' + (s.playable ? '' : ' off') + '" data-add="' + idx + '">' +
+            '<span class="n">' + (s.playable ? '+' : '·') + '</span>' +
+            '<span class="t"><b>' + escapeHtml(s.name) + '</b>' +
+            '<small><em class="src">' + tag + '</em>' + escapeHtml(s.singer) + '</small></span>' +
             '</div>';
         }).join('');
         el.npList.querySelectorAll('[data-add]').forEach(function (row) {
           row.addEventListener('click', function () {
             var s = list[Number(row.getAttribute('data-add'))];
-            S.queue.push(s);
+            S.queue.push({
+              _mine: true,
+              source: s.source, id: s.id, hash: s.hash,
+              name: s.name, singer: s.singer, album: s.album,
+              dur: s.dur, cover: s.cover, url: s.url || ''
+            });
             playAt(S.queue.length - 1, { auto: true });
             setTab('lyric');
           });

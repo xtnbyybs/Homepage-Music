@@ -17,6 +17,7 @@
 - **后台**：`/admin.html`，改文案、换头像、调配色、开关特效、增删歌曲
 - **存储**：Cloudflare KV，改动即时生效，不用重新部署
 - **单 Worker**：页面 + 接口 + 后台全在一个 Worker 里，走 Static Assets，不需要 Pages
+- **双音源**：酷狗 + 网易云聚合搜索，可播的排前面，不可播的标灰
 - **本地音源兜底**：接口挂了、歌曲有版权限制时，自动切到 `public/audio/` 里的同款 mp3（带压缩脚本，152MB → 29MB）
 - **零依赖**：不需要框架、不需要数据库、不需要服务器
 
@@ -83,6 +84,7 @@ npx wrangler deploy
 src/
   index.js     路由入口
   kugou.js     酷狗代理
+  netease.js   网易云源
   admin.js     后台接口
   auth.js      密码校验 + token 签名
   store.js     KV 读写

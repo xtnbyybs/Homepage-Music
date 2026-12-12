@@ -19,6 +19,7 @@
  */
 
 import { handleKugou } from './kugou.js';
+import { searchNetease, resolveNetease } from './netease.js';
 import { handleAdmin, handlePublic } from './admin.js';
 
 const CORS = {
@@ -26,6 +27,74 @@ const CORS = {
   'access-control-allow-methods': 'GET,POST,OPTIONS',
   'access-control-allow-headers': 'content-type,authorization',
 };
+
+const CORSJ = {
+  'content-type': 'application/json; charset=utf-8',
+  'cache-control': 'no-store',
+  'access-control-allow-origin': '*',
+};
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: CORSJ });
+
+/** 搜酷狗（复用 handleKugou，包一层拿到 JSON） */
+async function searchKugou(kw, n, qs) {
+  const q = new URLSearchParams(qs);
+  q.set('kw', kw);
+  q.set('n', String(n));
+  const r = await handleKugou('/search', q, {});
+  const d = await r.json();
+  return (d.list || []).map((s) => ({
+    source: 'kugou',
+    id: s.hash,
+    hash: s.hash,
+    name: s.name,
+    singer: s.singer,
+    album: s.album,
+    dur: s.dur,
+    // 酷狗 pay_type：0=免费，2/3=付费/会员
+    playable: (s.pay ?? 0) === 0,
+    fee: s.pay ?? 0,
+    cover: '',
+  }));
+}
+
+/** 聚合搜索 */
+async function searchMulti(kw, n, src, qs, env) {
+  const want = (src || 'all').toLowerCase();
+  const tasks = [];
+  if (want === 'all' || want === 'kugou') {
+    tasks.push(searchKugou(kw, n, qs).catch(() => []));
+  }
+  if (want === 'all' || want === 'netease') {
+    tasks.push(searchNetease(kw, n).catch(() => []));
+  }
+
+  const groups = await Promise.all(tasks);
+  let list = [].concat.apply([], groups);
+
+  // 同歌名+歌手去重，可播的优先
+  const seen = new Map();
+  for (const s of list) {
+    const key = (s.name || '').replace(/\s/g, '').slice(0, 20) + '|' +
+                (s.singer || '').replace(/\s/g, '').slice(0, 10);
+    const prev = seen.get(key);
+    if (!prev || (!prev.playable && s.playable)) seen.set(key, s);
+  }
+  list = Array.from(seen.values());
+
+  // 可播的排前面
+  list.sort((a, b) => (b.playable ? 1 : 0) - (a.playable ? 1 : 0));
+
+  return json({
+    list,
+    counts: {
+      total: list.length,
+      playable: list.filter((x) => x.playable).length,
+      kugou: list.filter((x) => x.source === 'kugou').length,
+      netease: list.filter((x) => x.source === 'netease').length,
+    },
+  });
+}
 
 export default {
   async fetch(request, env) {
@@ -43,6 +112,29 @@ export default {
 
         const pub = await handlePublic(request, env, sub);
         if (pub) return pub;
+
+        // ── 多源搜索：/api/search?kw=&source=all|kugou|netease ──
+        if (sub === '/search') {
+          const kw = (url.searchParams.get('kw') || '').trim();
+          const n = Math.min(Number(url.searchParams.get('n')) || 20, 50);
+          const src = url.searchParams.get('source') || 'all';
+          if (!kw) return json({ error: 'kw required' }, 400);
+          return await searchMulti(kw, n, src, url.searchParams, env);
+        }
+
+        // ── 播放地址：/api/song?source=netease&id=xxx ──
+        if (sub === '/song' && url.searchParams.get('source') === 'netease') {
+          const id = (url.searchParams.get('id') || '').trim();
+          if (!id) return json({ error: 'id required' }, 400);
+          const r = await resolveNetease(id);
+          return json({
+            source: 'netease',
+            id,
+            url: r.url,
+            locked: !!r.locked,
+            reason: r.reason || '',
+          });
+        }
 
         return await handleKugou(sub, url.searchParams, env);
       } catch (e) {

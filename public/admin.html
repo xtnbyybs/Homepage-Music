@@ -157,6 +157,11 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
       <h2>从酷狗添加</h2>
       <div class="searchbar">
         <input id="kw" placeholder="歌名 / 歌手，回车搜索">
+        <select id="srcSel" style="width:auto;flex:none">
+          <option value="all">全部源</option>
+          <option value="kugou">酷狗</option>
+          <option value="netease">网易云</option>
+        </select>
         <button class="btn primary" id="searchBtn">搜索</button>
       </div>
       <div class="result" id="result"></div>
@@ -354,7 +359,9 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
     $('songList').innerHTML = songs.map(function (s, i) {
       return '<div class="song">' +
         '<span class="idx">' + (i + 1) + '</span>' +
-        '<span class="meta"><b>' + esc(s.name) + '</b><small>' + esc(s.singer || (s.url ? '本地直链' : '')) + '</small></span>' +
+        '<span class="meta"><b>' + esc(s.name) + '</b><small>' +
+          (s.source === 'netease' ? '网易 · ' : s.source === 'kugou' ? '酷狗 · ' : (s.url ? '本地 · ' : '')) +
+          esc(s.singer || '') + '</small></span>' +
         '<span class="acts">' +
         '<button data-up="' + i + '" title="上移">↑</button>' +
         '<button data-down="' + i + '" title="下移">↓</button>' +
@@ -391,18 +398,33 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
     if (!kw) return;
     $('result').innerHTML = '<div class="empty">搜索中…</div>';
     try {
-      var d = await api('/search?kw=' + encodeURIComponent(kw) + '&n=20');
+      var src = ($('srcSel') && $('srcSel').value) || 'all';
+      var d = await api('/search?kw=' + encodeURIComponent(kw) + '&n=20&source=' + src);
       var list = d.list || [];
       if (!list.length) { $('result').innerHTML = '<div class="empty">没搜到</div>'; return; }
+      if (d.counts) {
+        $('result').insertAdjacentHTML('beforebegin', '');
+        $('kw').setAttribute('data-info',
+          '共 ' + d.counts.total + ' 条，其中 ' + d.counts.playable + ' 条可直接播放');
+      }
       $('result').innerHTML = list.map(function (s, i) {
-        return '<div class="r"><span>' + esc(s.name) + ' — ' + esc(s.singer) + '</span>' +
+        var tag = s.source === 'netease' ? '网易' : '酷狗';
+        var mark = s.playable ? '' : ' <em style="color:#ff6b81;font-style:normal">会员</em>';
+        return '<div class="r" style="' + (s.playable ? '' : 'opacity:.55') + '">' +
+          '<em style="font-style:normal;font-size:10px;padding:0 4px;border-radius:4px;' +
+          'background:rgba(255,255,255,.08);color:#8f98ad;margin-right:6px">' + tag + '</em>' +
+          '<span>' + esc(s.name) + ' — ' + esc(s.singer) + mark + '</span>' +
           '<button data-add="' + i + '">+</button></div>';
       }).join('');
       $('result').onclick = function (e) {
         var btn = e.target.closest('button[data-add]');
         if (!btn) return;
         var s = list[+btn.getAttribute('data-add')];
-        songs.push({ hash: s.hash, name: s.name, singer: s.singer, album: s.album, dur: s.dur, url: '' });
+        songs.push({
+          source: s.source, id: s.id, hash: s.hash || '',
+          name: s.name, singer: s.singer, album: s.album,
+          dur: s.dur, cover: s.cover || '', url: s.url || ''
+        });
         renderSongs();
         toast('已添加：' + s.name, 'ok');
       };
@@ -422,7 +444,11 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
       var list = d.list || [];
       if (!list.length) return toast('这个歌单没读到歌', 'bad');
       list.forEach(function (s) {
-        songs.push({ hash: s.hash, name: s.name, singer: s.singer, album: s.album, dur: s.dur, url: '' });
+        songs.push({
+          source: s.source, id: s.id, hash: s.hash || '',
+          name: s.name, singer: s.singer, album: s.album,
+          dur: s.dur, cover: s.cover || '', url: s.url || ''
+        });
       });
       renderSongs();
       toast('导入 ' + list.length + ' 首', 'ok');

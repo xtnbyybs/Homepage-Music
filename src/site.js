@@ -100,12 +100,16 @@ export function normalizeSongs(list) {
   for (const s of list.slice(0, 500)) {
     if (!s || typeof s !== 'object') continue;
     const hash = str(s.hash, 64, '');
+    const id = str(s.id, 64, '');
     const url = str(s.url, 500, '');
-    if (!hash && !url) continue;
-    const key = hash || url;
+    if (!hash && !url && !id) continue;
+    const source = ['kugou', 'netease'].indexOf(s.source) > -1 ? s.source : (url ? '' : 'kugou');
+    const key = (source || 'local') + ':' + (hash || id || url);
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({
+      source,
+      id,
       hash,
       name: str(s.name, 120, '未知歌曲'),
       singer: str(s.singer, 80, ''),
