@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 部署问题先看文档
+    url: https://github.com/xtnbyybs/Homepage-Music/blob/main/docs/部署流程.md
+    about: 从注册到上线的完整步骤，以及常见报错

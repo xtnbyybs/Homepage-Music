@@ -19,7 +19,7 @@ binding = "ASSETS"
 # 把输出的 id 填到下面（Workers Builds 也能在控制台的 Bindings 里加）
 [[kv_namespaces]]
 binding = "KV"
-id = "9f18cb6d82ec47708ebe6b868d9e9e87"
+id = "REPLACE_WITH_YOUR_KV_ID"
 
 # ── 密码和密钥不要写在这里 ──
 # 本地开发：复制 .dev.vars.example 为 .dev.vars
