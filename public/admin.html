@@ -300,6 +300,9 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
 
     <div class="card">
       <h2>花里胡哨</h2>
+      <div class="switch"><span>开屏动画（加载后淡入页面）</span><input type="checkbox" id="fxSplash"></div>
+      <div class="switch"><span>点击迸发光点</span><input type="checkbox" id="fxClick"></div>
+      <div class="switch"><span>头像 3D 跟随鼠标</span><input type="checkbox" id="fxTilt"></div>
       <div class="switch"><span>粒子背景（漂浮光点）</span><input type="checkbox" id="fxParticles"></div>
       <div class="switch"><span>标题打字机</span><input type="checkbox" id="fxTyping"></div>
       <div class="switch"><span>光标柔光跟随</span><input type="checkbox" id="fxSpot"></div>
@@ -660,6 +663,9 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
     $('c1').value = site.colors.accent;
     $('c2').value = site.colors.accent2;
     $('c3').value = site.colors.accent3;
+    $('fxSplash').checked = site.effects.splash !== false;
+    $('fxClick').checked = site.effects.clickFx !== false;
+    $('fxTilt').checked = site.effects.tilt !== false;
     $('fxParticles').checked = !!site.effects.particles;
     $('fxTyping').checked = !!site.effects.typewriter;
     $('fxSpot').checked = site.effects.spotlight !== false;
@@ -703,6 +709,9 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
       site.colors[['accent', 'accent2', 'accent3'][i]] = this.value;
     };
   });
+  $('fxSplash').onchange = function () { site.effects.splash = this.checked; };
+  $('fxClick').onchange = function () { site.effects.clickFx = this.checked; };
+  $('fxTilt').onchange = function () { site.effects.tilt = this.checked; };
   $('fxParticles').onchange = function () { site.effects.particles = this.checked; };
   $('fxTyping').onchange = function () { site.effects.typewriter = this.checked; };
   $('fxSpot').onchange = function () { site.effects.spotlight = this.checked; };
@@ -809,6 +818,9 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
       if (picked) { site.player = site.player || {}; site.player.ui = picked.value; }
       site.player = site.player || {};
       site.player.defaultSpecial = $('fSpecial').value.replace(/\D/g, '');
+      site.effects.splash = $('fxSplash').checked;
+      site.effects.clickFx = $('fxClick').checked;
+      site.effects.tilt = $('fxTilt').checked;
       site.player.spectrum = $('fSpectrum').checked;
       site.player.autoplay = $('fAutoplay').checked;
 

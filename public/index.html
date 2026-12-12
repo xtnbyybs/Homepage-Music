@@ -569,6 +569,81 @@ body.fx-spot #fx-spot { opacity: 1; }
 .np { z-index: 90; }
 .toast { z-index: 120; }
 
+
+/* ───────── 开屏动画 ───────── */
+#splash {
+  position: fixed; inset: 0; z-index: 200;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 22px;
+  background: var(--bg);
+  transition: opacity .55s ease, visibility .55s ease;
+}
+#splash::before {
+  content: ""; position: absolute; inset: 0;
+  background:
+    radial-gradient(60vmax 60vmax at 20% 15%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 62%),
+    radial-gradient(50vmax 50vmax at 85% 88%, color-mix(in srgb, var(--accent-2) 28%, transparent), transparent 62%);
+  animation: sp-breathe 3.2s ease-in-out infinite alternate;
+}
+@keyframes sp-breathe { from { opacity: .55; transform: scale(1); } to { opacity: 1; transform: scale(1.08); } }
+
+#splash .sp-core {
+  position: relative;
+  width: 92px; height: 92px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: conic-gradient(from 0deg,
+    var(--accent), var(--accent-2), var(--accent-3), var(--accent));
+  animation: sp-spin 1.6s linear infinite;
+}
+@keyframes sp-spin { to { filter: hue-rotate(360deg); } }
+#splash .sp-core::after {
+  content: ""; position: absolute; inset: 5px; border-radius: 50%;
+  background: var(--bg);
+}
+#splash .sp-core b {
+  position: relative; z-index: 1;
+  font-size: 30px; font-weight: 800; letter-spacing: -.02em;
+  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+#splash .sp-name {
+  position: relative;
+  font-size: 15px; font-weight: 700; letter-spacing: .28em;
+  text-transform: uppercase; color: var(--muted);
+}
+#splash .sp-bar {
+  position: relative;
+  width: 148px; height: 3px; border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  overflow: hidden;
+}
+#splash .sp-bar i {
+  display: block; height: 100%; width: 0;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width .25s ease;
+}
+#splash.done { opacity: 0; visibility: hidden; pointer-events: none; }
+#splash.done .sp-core { animation-play-state: paused; }
+
+/* 点击光点 */
+.fx-dot {
+  position: fixed; z-index: 150; pointer-events: none;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent-2);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent-2) 80%, transparent);
+  animation: dot-fly .62s cubic-bezier(.2, .7, .3, 1) forwards;
+}
+@keyframes dot-fly {
+  0%   { transform: translate(-50%, -50%) scale(1); opacity: .95; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.2); opacity: 0; }
+}
+
+/* 头像 3D */
+.avatar-ring.tiltable { transition: transform .18s ease-out; transform-style: preserve-3d; }
+
 /* ───────── 音乐播放器 ───────── */
 .player {
   position: fixed;
@@ -1032,6 +1107,12 @@ body.pl-mini .footer { margin-bottom: 108px; }
 </head>
 
 <body>
+<div id="splash" aria-hidden="true">
+  <div class="sp-core"><b>L</b></div>
+  <div class="sp-name">Loading</div>
+  <div class="sp-bar"><i></i></div>
+</div>
+
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 
 <header class="topbar">
@@ -2248,11 +2329,22 @@ var MUSIC_CONFIG = {
     loadPlaylist(!!MUSIC_CONFIG.autoplay);
     loadFallback();
   }
+  // 注意：__runSplash 是在本 IIFE 末尾才赋值的，必须延迟读取
+  var splashThen = function (cb) {
+    var f = window.__runSplash;
+    if (typeof f === 'function') f(cb);
+    else if (cb) cb();
+  };
+
   if (location.protocol === 'file:') {
-    setTimeout(bootPlayer, 300);
+    splashThen(bootPlayer);
   } else {
     var booted = false;
-    var go = function () { if (!booted) { booted = true; bootPlayer(); } };
+    var go = function () {
+      if (booted) return;
+      booted = true;
+      splashThen(bootPlayer);
+    };
     fetch(apiBase() + '/site', { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
@@ -2260,7 +2352,7 @@ var MUSIC_CONFIG = {
         go();
       })
       .catch(go);
-    setTimeout(go, 1500);   // 兜底：接口慢也照常启动
+    setTimeout(go, 1200);   // 兜底：接口慢也照常启动
   }
 })();
 
@@ -2375,6 +2467,12 @@ var MUSIC_CONFIG = {
     if (s.effects) {
       document.body.classList.toggle('fx-particles', !!s.effects.particles);
       document.body.classList.toggle('fx-spot', s.effects.spotlight !== false);
+      if (s.effects.clickFx !== false) startClickFx();
+      if (s.effects.tilt !== false) startTilt();
+      if (s.effects.splash === false) {
+        var sp = document.getElementById('splash');
+        if (sp) sp.remove();
+      }
       if (s.effects.particles) startParticles();
       if (s.effects.spotlight !== false) startSpotlight();
     }
@@ -2499,6 +2597,99 @@ var MUSIC_CONFIG = {
       var btn = document.getElementById('music-btn');
       if (btn) btn.style.display = 'none';
     }
+  }
+
+
+  /* ───────── 开屏动画 ───────── */
+  var splashDone = false;
+  function runSplash(post) {
+    var el = document.getElementById('splash');
+    if (!el || splashDone) { if (post) post(); return; }
+    var bar = el.querySelector('.sp-bar i');
+    var p = 0;
+    var t = setInterval(function () {
+      p = Math.min(92, p + 6 + Math.random() * 11);
+      bar.style.width = p + '%';
+    }, 190);
+
+    var finish = function () {
+      if (splashDone) return;
+      splashDone = true;
+      clearInterval(t);
+      bar.style.width = '100%';
+      setTimeout(function () {
+        el.classList.add('done');
+        setTimeout(function () { el.remove(); }, 620);
+        if (post) post();
+      }, 180);
+    };
+
+    // 首屏渲染完 + 最多等 1.4 秒
+    if (document.readyState === 'complete') setTimeout(finish, 1000);
+    else window.addEventListener('load', function () { setTimeout(finish, 1050); });
+    setTimeout(finish, 2100);
+  }
+  window.__runSplash = runSplash;
+
+  /* ───────── 点击迸发光点 ───────── */
+  var clickFxOn = false;
+  function startClickFx() {
+    if (clickFxOn) return;
+    clickFxOn = true;
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+
+    document.addEventListener('pointerdown', function (e) {
+      // 别在控件上乱放
+      var t = e.target;
+      if (t.closest('button, a, input, textarea, select, .player, .np')) return;
+      for (var i = 0; i < 7; i++) {
+        var d = document.createElement('span');
+        d.className = 'fx-dot';
+        var ang = (Math.PI * 2 * i) / 7 + Math.random() * 0.5;
+        var dist = 26 + Math.random() * 34;
+        d.style.left = e.clientX + 'px';
+        d.style.top = e.clientY + 'px';
+        d.style.setProperty('--dx', Math.cos(ang) * dist + 'px');
+        d.style.setProperty('--dy', Math.sin(ang) * dist + 'px');
+        if (i % 3 === 0) d.style.background = 'var(--accent)';
+        if (i % 3 === 1) d.style.background = 'var(--accent-3)';
+        document.body.appendChild(d);
+        (function (node) { setTimeout(function () { node.remove(); }, 700); })(d);
+      }
+    }, { passive: true });
+  }
+
+  /* ───────── 头像 3D 跟随 ───────── */
+  var tiltOn = false;
+  function startTilt() {
+    if (tiltOn) return;
+    tiltOn = true;
+    var ring = document.querySelector('.avatar-ring');
+    if (!ring) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    ring.classList.add('tiltable');
+
+    var raf = 0, tx = 0, ty = 0;
+    var apply = function () {
+      raf = 0;
+      ring.style.transform =
+        'perspective(520px) rotateY(' + tx.toFixed(2) + 'deg) rotateX(' + ty.toFixed(2) + 'deg) scale(1.04)';
+    };
+    window.addEventListener('pointermove', function (e) {
+      var r = ring.getBoundingClientRect();
+      var cx = r.left + r.width / 2;
+      var cy = r.top + r.height / 2;
+      var dx = (e.clientX - cx) / (r.width * 2.2);
+      var dy = (e.clientY - cy) / (r.height * 2.2);
+      tx = Math.max(-1, Math.min(1, dx)) * 16;
+      ty = Math.max(-1, Math.min(1, dy)) * -16;
+      if (!raf) raf = requestAnimationFrame(apply);
+    }, { passive: true });
+    window.addEventListener('pointerleave', function () {
+      ring.style.transform = '';
+      tx = ty = 0;
+    });
   }
 
   /* 供别的脚本用 */

@@ -12,7 +12,14 @@ export const DEFAULT_SITE = {
   avatar: 'https://q1.qlogo.cn/g?b=qq&nk=2111803140&s=640',
   qq: '',
   colors: { accent: '#8a8bff', accent2: '#45d8e0', accent3: '#ff7ab6' },
-  effects: { particles: false, typewriter: false, spotlight: true },
+  effects: {
+    splash: true,        // 开屏动画
+    clickFx: true,       // 点击迸发小光点
+    tilt: true,          // 头像 3D 跟随鼠标
+    particles: false,
+    typewriter: false,
+    spotlight: true,
+  },
   // 播放器设置（后台「播放器」页签可改）
   player: {
     ui: 'panel',            // panel = 全屏播放器；mini = 悬浮迷你条；none = 不启用
@@ -76,6 +83,9 @@ export function normalizeSite(raw) {
       accent3: str(c.accent3, 20, d.colors.accent3),
     },
     effects: {
+      splash: e.splash !== false,
+      clickFx: e.clickFx !== false,
+      tilt: e.tilt !== false,
       particles: !!e.particles,
       typewriter: !!e.typewriter,
       spotlight: e.spotlight !== false,
