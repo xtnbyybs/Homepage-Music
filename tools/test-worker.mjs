@@ -22,6 +22,9 @@ const KV = {
     if (typeof val === 'string') store.set(k, { text: val, bytes: null, metadata: opts?.metadata });
     else store.set(k, { text: '', bytes: val, metadata: opts?.metadata });
   },
+  async delete(k) {
+    store.delete(k);
+  },
   async getWithMetadata(k, type) {
     if (!store.has(k)) return { value: null, metadata: null };
     const v = store.get(k);
@@ -144,6 +147,47 @@ check('首页可访问且含后台注入脚本', r.status === 200 && html.includ
 /* 11. CORS 预检 */
 r = await call('/api/admin/site', { method: 'OPTIONS' });
 check('OPTIONS 预检', r.status === 200 && r.headers.get('access-control-allow-origin') === '*');
+
+/* 12. 播放器设置持久化 */
+r = await call('/api/admin/site', { method: 'POST', headers: auth,
+  body: JSON.stringify({ site: { ...(await (await call('/api/admin/data', { headers: auth })).json()).site, player: { ui: 'mini', defaultSpecial: '999', spectrum: true, autoplay: true } } }) });
+d = await j(r);
+check('保存播放器设置为 mini', d.ok && d.site.player.ui === 'mini' && d.site.player.defaultSpecial === '999');
+
+r = await call('/api/admin/site', { method: 'POST', headers: auth, body: JSON.stringify({ site: { player: { ui: '乱填' } } }) });
+d = await j(r);
+check('非法 ui 回落 panel', d.site.player.ui === 'panel');
+
+r = await call('/api/admin/site', { method: 'POST', headers: auth, body: JSON.stringify({ site: { player: { ui: 'none' } } }) });
+d = await j(r);
+check('可设为 none（全关）', d.site.player.ui === 'none');
+
+/* 13. 密钥 */
+r = await call('/api/admin/secrets', { headers: auth });
+d = await j(r);
+check('未设置时返回 set:false', d.secrets.kugouCookie.set === false);
+
+r = await call('/api/admin/secrets', { method: 'POST', headers: auth, body: JSON.stringify({ name: 'kugouCookie', value: 'kg_mid=abc123456789; KuGoo=zzz999' }) });
+d = await j(r);
+check('保存 Cookie 返回掩码', d.ok && d.kugouCookie.set && d.kugouCookie.preview.includes('****'));
+
+r = await call('/api/admin/secrets', { headers: auth });
+d = await j(r);
+check('明文不返回、只给掩码', d.secrets.kugouCookie.preview === 'kg_mid****z999' && d.secrets.kugouCookie.length === 33);
+
+r = await call('/api/admin/secrets', { method: 'POST', headers: auth, body: JSON.stringify({ name: 'badName', value: 'x' }) });
+check('非法密钥名被拒', r.status === 400);
+
+r = await call('/api/admin/secrets', { method: 'POST', headers: auth, body: JSON.stringify({ name: 'neteaseCookie', value: '' }) });
+check('传空值等于清除', r.status === 200);
+
+r = await call('/api/admin/secrets', { method: 'POST', body: JSON.stringify({ name: 'kugouCookie', value: 'x' }) });
+check('无 token 不能写密钥', r.status === 401);
+
+/* 14. 公开接口不泄露密钥 */
+r = await call('/api/site');
+d = await j(r);
+check('公开站点配置不含 cookie 明文', !JSON.stringify(d).includes('kg_mid='));
 
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`);
 process.exit(fail ? 1 : 0);

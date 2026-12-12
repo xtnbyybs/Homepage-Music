@@ -10,6 +10,7 @@ const K = {
   site: 'site:config',
   songs: 'site:songs',
   asset: (id) => 'asset:' + id,
+  secret: (name) => 'secret:' + name,
 };
 
 export const kvReady = (env) => !!(env && env.KV);
@@ -60,4 +61,39 @@ export async function getAsset(env, id) {
   const { value, metadata } = await env.KV.getWithMetadata(K.asset(id), 'arrayBuffer');
   if (!value) return null;
   return { bytes: value, type: (metadata && metadata.type) || 'image/jpeg' };
+}
+
+/* ── 密钥（存 KV，前端永远拿不到明文） ── */
+
+/** 允许通过后台保管的密钥名 */
+export const SECRET_NAMES = ['kugouCookie', 'neteaseCookie'];
+
+export async function getSecret(env, name) {
+  if (!kvReady(env)) return '';
+  try {
+    return (await env.KV.get(K.secret(name))) || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+export async function putSecret(env, name, value) {
+  if (!kvReady(env)) return false;
+  if (!SECRET_NAMES.includes(name)) return false;
+  const v = String(value || '').trim();
+  if (v) await env.KV.put(K.secret(name), v);
+  else await env.KV.delete(K.secret(name));
+  return true;
+}
+
+/** 后台展示用：只告诉有没有、长度、头尾几位 */
+export function maskSecret(v) {
+  if (!v) return { set: false, preview: '', length: 0 };
+  const head = v.slice(0, 6);
+  const tail = v.length > 12 ? v.slice(-4) : '';
+  return {
+    set: true,
+    preview: head + '****' + tail,
+    length: v.length,
+  };
 }

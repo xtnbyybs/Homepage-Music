@@ -37,11 +37,11 @@ const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: CORSJ });
 
 /** 搜酷狗（复用 handleKugou，包一层拿到 JSON） */
-async function searchKugou(kw, n, qs) {
+async function searchKugou(kw, n, qs, env) {
   const q = new URLSearchParams(qs);
   q.set('kw', kw);
   q.set('n', String(n));
-  const r = await handleKugou('/search', q, {});
+  const r = await handleKugou('/search', q, env || {});
   const d = await r.json();
   return (d.list || []).map((s) => ({
     source: 'kugou',
@@ -63,10 +63,10 @@ async function searchMulti(kw, n, src, qs, env) {
   const want = (src || 'all').toLowerCase();
   const tasks = [];
   if (want === 'all' || want === 'kugou') {
-    tasks.push(searchKugou(kw, n, qs).catch(() => []));
+    tasks.push(searchKugou(kw, n, qs, env).catch(() => []));
   }
   if (want === 'all' || want === 'netease') {
-    tasks.push(searchNetease(kw, n).catch(() => []));
+    tasks.push(searchNetease(kw, n, env).catch(() => []));
   }
 
   const groups = await Promise.all(tasks);
@@ -126,7 +126,7 @@ export default {
         if (sub === '/song' && url.searchParams.get('source') === 'netease') {
           const id = (url.searchParams.get('id') || '').trim();
           if (!id) return json({ error: 'id required' }, 400);
-          const r = await resolveNetease(id);
+          const r = await resolveNetease(id, env);
           return json({
             source: 'netease',
             id,

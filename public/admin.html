@@ -113,6 +113,16 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
 .switch input:checked::after{transform:translateX(18px)}
 
 /* 提示 */
+.pick{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border-radius:12px;
+  border:1px solid var(--border);margin-bottom:8px;cursor:pointer}
+.pick:hover{background:rgba(255,255,255,.04)}
+.pick input{width:auto;flex:none;margin-top:4px;accent-color:#8a8bff}
+.pick b{display:block;font-size:14px;margin-bottom:2px}
+.pick em{font-style:normal;font-size:12px;color:var(--muted);line-height:1.6}
+.pick:has(input:checked){border-color:rgba(138,139,255,.6);background:rgba(138,139,255,.08)}
+.st{font-size:11px;font-weight:400;letter-spacing:0;text-transform:none}
+.st.on{color:#35d07f}
+.st.off{color:#8f98ad}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);z-index:99;
   padding:10px 18px;border-radius:999px;background:rgba(20,22,30,.95);color:#fff;
   font-size:13px;opacity:0;pointer-events:none;transition:.25s;max-width:86vw;text-align:center}
@@ -147,6 +157,7 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
 
   <div class="tabs">
     <button data-tab="music" class="on">音乐</button>
+    <button data-tab="player">播放器</button>
     <button data-tab="look">外观</button>
     <button data-tab="text">内容</button>
   </div>
@@ -181,6 +192,81 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
         <button class="btn danger" id="clearBtn">清空</button>
       </div>
       <input type="file" id="jsonFile" accept="application/json" hidden>
+    </div>
+  </section>
+
+  <!-- 播放器 -->
+  <section id="tab-player" hidden>
+    <div class="card">
+      <h2>用哪个播放器</h2>
+      <p class="hint" style="margin:0 0 12px">只启用一个，选完保存，前台刷新生效</p>
+
+      <label class="pick">
+        <input type="radio" name="ui" value="panel">
+        <span>
+          <b>全屏播放器</b>
+          <em>底部播放条 + 全屏面板，带歌词滚动、分享卡、睡眠定时、锁屏控制</em>
+        </span>
+      </label>
+
+      <label class="pick">
+        <input type="radio" name="ui" value="mini">
+        <span>
+          <b>悬浮迷你条</b>
+          <em>右下角可拖拽小条，边看页面边听；没有歌词和分享卡</em>
+        </span>
+      </label>
+
+      <label class="pick">
+        <input type="radio" name="ui" value="none">
+        <span>
+          <b>全部关闭</b>
+          <em>页面只当展示站，不加载任何播放器，顶栏「音乐」按钮也隐藏</em>
+        </span>
+      </label>
+    </div>
+
+    <div class="card">
+      <h2>播放行为</h2>
+      <div class="row">
+        <label>默认歌单 ID（歌单空时自动载入）</label>
+        <input id="fSpecial" placeholder="118804">
+      </div>
+      <p class="hint">酷狗歌单链接里那串数字，例如 .../single/118804.html 就是 118804</p>
+      <div class="switch"><span>频谱动画（需要音频可跨域）</span><input type="checkbox" id="fSpectrum"></div>
+      <div class="switch"><span>进页面尝试自动播放</span><input type="checkbox" id="fAutoplay"></div>
+      <p class="hint">自动播放多数浏览器会拦，被拦时点一下播放键就行</p>
+    </div>
+
+    <div class="card">
+      <h2>音源 Cookie</h2>
+      <p class="hint" style="margin:0 0 12px">
+        填了才能播会员曲。Cookie 存在 KV 里，<b>前端永远看不到明文</b>，只有 Worker 内部用。
+      </p>
+
+      <div class="row">
+        <label>酷狗 Cookie <span id="stKugou" class="st"></span></label>
+        <textarea id="fKugou" placeholder="kg_mid=xxx; KuGoo=yyy"></textarea>
+        <div style="display:flex;gap:8px">
+          <button class="btn" data-save-secret="kugouCookie">保存酷狗 Cookie</button>
+          <button class="btn danger" data-del-secret="kugouCookie">清除</button>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:16px">
+        <label>网易云 Cookie <span id="stNetease" class="st"></span></label>
+        <textarea id="fNetease" placeholder="MUSIC_U=xxx; __csrf=yyy"></textarea>
+        <div style="display:flex;gap:8px">
+          <button class="btn" data-save-secret="neteaseCookie">保存网易云 Cookie</button>
+          <button class="btn danger" data-del-secret="neteaseCookie">清除</button>
+        </div>
+      </div>
+
+      <p class="hint">
+        <b>怎么拿</b>：电脑浏览器登录对应网站 → F12 → Application → Cookies →
+        复制所有行，拼成 <code>名字=值; 名字=值</code>。<br>
+        Cookie 会过期（几周），失效后重新取一次。
+      </p>
     </div>
   </section>
 
@@ -333,6 +419,7 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
     var d = await api('/admin/data');
     site = d.site;
     songs = d.songs || [];
+    window.__secrets = d.secrets || {};
     $('login').hidden = true;
     $('app').hidden = false;
     $('bar').hidden = false;
@@ -346,9 +433,86 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
   /* ── 渲染 ── */
   function renderAll() {
     renderSongs();
+    renderPlayer();
     renderLook();
     renderText();
   }
+
+  /* ── 播放器 ── */
+  function renderPlayer() {
+    var pl = site.player || {};
+    var ui = pl.ui || 'panel';
+    document.querySelectorAll('input[name="ui"]').forEach(function (r) {
+      r.checked = r.value === ui;
+    });
+    $('fSpecial').value = pl.defaultSpecial || '';
+    $('fSpectrum').checked = !!pl.spectrum;
+    $('fAutoplay').checked = !!pl.autoplay;
+    renderSecrets();
+  }
+
+  function renderSecrets() {
+    var sec = (window.__secrets || {});
+    var mark = function (id, name) {
+      var el = $(id);
+      var x = sec[name] || {};
+      var envSet = sec._env && sec._env.kugouCookie === 'set' && name === 'kugouCookie';
+      if (x.set) { el.textContent = '已设置 ' + x.preview; el.className = 'st on'; }
+      else if (envSet) { el.textContent = '已在 Worker 变量中设置'; el.className = 'st on'; }
+      else { el.textContent = '未设置'; el.className = 'st off'; }
+    };
+    mark('stKugou', 'kugouCookie');
+    mark('stNetease', 'neteaseCookie');
+  }
+
+  document.querySelectorAll('input[name="ui"]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      site.player = site.player || {};
+      site.player.ui = this.value;
+    });
+  });
+  $('fSpecial').addEventListener('input', function () {
+    site.player = site.player || {};
+    site.player.defaultSpecial = this.value.replace(/\D/g, '');
+  });
+  $('fSpectrum').addEventListener('change', function () {
+    site.player = site.player || {}; site.player.spectrum = this.checked;
+  });
+  $('fAutoplay').addEventListener('change', function () {
+    site.player = site.player || {}; site.player.autoplay = this.checked;
+  });
+
+  /* 密钥保存 / 清除 */
+  document.addEventListener('click', async function (e) {
+    var b = e.target.closest('button[data-save-secret], button[data-del-secret]');
+    if (!b) return;
+    var save = b.hasAttribute('data-save-secret');
+    var name = b.getAttribute('data-save-secret') || b.getAttribute('data-del-secret');
+    var val = '';
+    if (save) {
+      var box = name === 'kugouCookie' ? $('fKugou') : $('fNetease');
+      val = (box.value || '').trim();
+      if (!val) return toast('先粘贴 Cookie', 'bad');
+    }
+    b.disabled = true;
+    try {
+      var d = await api('/admin/secrets', { method: 'POST', body: { name: name, value: val } });
+      window.__secrets = window.__secrets || {};
+      window.__secrets[name] = d[name];
+      if (!window.__secrets._env) window.__secrets._env = {};
+      renderSecrets();
+      if (save) {
+        (name === 'kugouCookie' ? $('fKugou') : $('fNetease')).value = '';
+        toast(name === 'kugouCookie' ? '酷狗 Cookie 已保存' : '网易云 Cookie 已保存', 'ok');
+      } else {
+        toast('已清除', 'ok');
+      }
+    } catch (err) {
+      toast('失败：' + err.message, 'bad');
+    } finally {
+      b.disabled = false;
+    }
+  });
 
   function renderSongs() {
     $('count').textContent = songs.length ? '· ' + songs.length : '';
@@ -625,7 +789,7 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
     if (!b) return;
     var tab = b.getAttribute('data-tab');
     document.querySelectorAll('.tabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
-    ['music', 'look', 'text'].forEach(function (k) { $('tab-' + k).hidden = k !== tab; });
+    ['music', 'player', 'look', 'text'].forEach(function (k) { $('tab-' + k).hidden = k !== tab; });
   });
 
   /* ── 保存 ── */
@@ -640,6 +804,12 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px;font-weight
       site.bio = $('fBio').value;
       site.qq = $('fQQ').value;
       if ($('avatarUrl').value.trim()) site.avatar = $('avatarUrl').value.trim();
+      var picked = document.querySelector('input[name="ui"]:checked');
+      if (picked) { site.player = site.player || {}; site.player.ui = picked.value; }
+      site.player = site.player || {};
+      site.player.defaultSpecial = $('fSpecial').value.replace(/\D/g, '');
+      site.player.spectrum = $('fSpectrum').checked;
+      site.player.autoplay = $('fAutoplay').checked;
 
       await api('/admin/site', { method: 'POST', body: { site: site } });
       await api('/admin/songs', { method: 'POST', body: { songs: songs } });

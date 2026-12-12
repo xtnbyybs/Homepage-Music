@@ -1420,7 +1420,8 @@ var MUSIC_CONFIG = {
   fallbackUrl: 'playlist.json',   // 接口拿不到地址时，按歌名到这里找本地音频
   defaultSpecial: '118804',     // 默认公开歌单（古风纯音，免费曲较多）；换成你自己的歌单 ID 即可
   spectrum: false,             // true 需要音频可跨域（见 MUSIC.md）
-  ui: 'panel',                 // 'panel' = 全屏播放器（默认）；'mini' = vue-mini-player 悬浮条
+  ui: 'panel',                 // 'panel' | 'mini' | 'none'，后台可改
+  autoplay: false,             // 进页面自动播放（多数浏览器会拦，需先有交互）
   miniPath: 'music/mini-player/'
 };
 
@@ -1707,6 +1708,7 @@ var MUSIC_CONFIG = {
     miniBooted = true;
     var base = MUSIC_CONFIG.miniPath || 'music/mini-player/';
     el.pl.classList.remove('show');
+    el.pl.style.display = 'none';
     document.body.classList.remove('pl-on');
 
     var add = function (tag, attrs, cb) {
@@ -1862,6 +1864,7 @@ var MUSIC_CONFIG = {
 
   /* ── 加载歌单 ── */
   function loadPlaylist(autoplay) {
+    if (MUSIC_CONFIG.ui === 'none') return;
     var finish = function (list, from) {
       var incoming = (list || []).filter(function (s) { return s && (s.hash || s.url || s.id); });
       // 用户已经手动加过歌 → 保留他的，别整个覆盖掉
@@ -2239,11 +2242,26 @@ var MUSIC_CONFIG = {
   /* ── 首屏：恢复音量，等用户点「音乐」再加载歌单 ── */
   AU.volume = S.vol;
   paintProgress();
-  // 静默预取：歌单 + 本地兜底表
-  setTimeout(function () {
-    loadPlaylist(false);
+  // 等后台配置到位再启动播放器（最多等 1.5 秒）
+  function bootPlayer() {
+    if (MUSIC_CONFIG.ui === 'none') return;
+    loadPlaylist(!!MUSIC_CONFIG.autoplay);
     loadFallback();
-  }, 700);
+  }
+  if (location.protocol === 'file:') {
+    setTimeout(bootPlayer, 300);
+  } else {
+    var booted = false;
+    var go = function () { if (!booted) { booted = true; bootPlayer(); } };
+    fetch(apiBase() + '/site', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (d) applyPlayer(d.player);
+        go();
+      })
+      .catch(go);
+    setTimeout(go, 1500);   // 兜底：接口慢也照常启动
+  }
 })();
 
 </script>
@@ -2450,7 +2468,7 @@ var MUSIC_CONFIG = {
   /* 先吃缓存，避免刷新时文案闪一下 */
   try {
     var cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-    if (cached) applySite(cached);
+    if (cached) { applySite(cached); applyPlayer(cached.player); }
   } catch (e) {}
 
   /* 再拉云端最新 */
@@ -2461,12 +2479,30 @@ var MUSIC_CONFIG = {
         if (!s) return;
         try { localStorage.setItem(CACHE_KEY, JSON.stringify(s)); } catch (e) {}
         applySite(s);
+        applyPlayer(s.player);
       })
       .catch(function () {});
   }
 
+  /* 后台「播放器」页签的设置 */
+  function applyPlayer(p) {
+    if (!p) return;
+    if (p.ui) MUSIC_CONFIG.ui = p.ui;
+    if (typeof p.spectrum === 'boolean') MUSIC_CONFIG.spectrum = p.spectrum;
+    if (p.defaultSpecial) MUSIC_CONFIG.defaultSpecial = p.defaultSpecial;
+    if (typeof p.autoplay === 'boolean') MUSIC_CONFIG.autoplay = p.autoplay;
+    // none → 整个播放器不启用
+    if (p.ui === 'none') {
+      document.body.classList.add('pl-off');
+      var pl = document.getElementById('pl');
+      if (pl) pl.style.display = 'none';
+      var btn = document.getElementById('music-btn');
+      if (btn) btn.style.display = 'none';
+    }
+  }
+
   /* 供别的脚本用 */
-  window.tangSite = { apply: applySite };
+  window.tangSite = { apply: applySite, player: applyPlayer };
 })();
 
 </script>

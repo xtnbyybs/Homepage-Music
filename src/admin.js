@@ -6,7 +6,10 @@
  */
 
 import { issueToken, checkPassword, requireAuth, json } from './auth.js';
-import { getSite, putSite, getSongs, putSongs, putAsset, getAsset, kvReady } from './store.js';
+import {
+  getSite, putSite, getSongs, putSongs, putAsset, getAsset, kvReady,
+  getSecret, putSecret, maskSecret, SECRET_NAMES,
+} from './store.js';
 import { normalizeSongs } from './site.js';
 
 const CORS = {
@@ -65,7 +68,13 @@ export async function handleAdmin(request, env, path) {
   if (path === '/admin/data' && method === 'GET') {
     return requireAuth(request, env, async () => {
       const [site, songs] = await Promise.all([getSite(env), getSongs(env)]);
-      return j({ site, songs: songs || [], stored: songs !== null, kv: kvReady(env) });
+      const sec = {};
+      for (const n of SECRET_NAMES) sec[n] = maskSecret(await getSecret(env, n));
+      sec._env = { kugouCookie: env.KUGOU_COOKIE ? 'set' : 'empty' };
+      return j({
+        site, songs: songs || [], stored: songs !== null,
+        kv: kvReady(env), secrets: sec,
+      });
     });
   }
 
@@ -101,6 +110,33 @@ export async function handleAdmin(request, env, path) {
       }
       const res = await putAsset(env, parsed.bytes, parsed.type);
       return j({ ok: true, ...res });
+    });
+  }
+
+  /* ── 密钥：只返回掩码，永不回明文 ── */
+  if (path === '/admin/secrets') {
+    return requireAuth(request, env, async () => {
+      if (method === 'GET') {
+        const out = {};
+        for (const n of SECRET_NAMES) {
+          out[n] = maskSecret(await getSecret(env, n));
+        }
+        // 也说明 Worker 环境变量里有没有
+        out._env = {
+          kugouCookie: env.KUGOU_COOKIE ? 'set' : 'empty',
+        };
+        return j({ secrets: out });
+      }
+      if (method === 'POST') {
+        if (!kvReady(env)) return j({ error: 'no_kv' }, 500);
+        const b = await body(request);
+        const name = String(b.name || '');
+        if (!SECRET_NAMES.includes(name)) return j({ error: 'bad_name' }, 400);
+        const ok = await putSecret(env, name, b.value);
+        if (!ok) return j({ error: 'bad_name' }, 400);
+        return j({ ok: true, [name]: maskSecret(await getSecret(env, name)) });
+      }
+      return j({ error: 'method' }, 405);
     });
   }
 

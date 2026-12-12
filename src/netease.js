@@ -14,11 +14,20 @@ const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
   '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
-const HEAD = {
-  'user-agent': UA,
-  referer: 'https://music.163.com/',
-  cookie: 'appver=2.0.2; os=pc',
-};
+const BASE_COOKIE = 'appver=2.0.2; os=pc';
+
+/** 从 env 或 KV 取后台配置的网易云 Cookie */
+async function cookieOf(env) {
+  let ck = env && env.NETEASE_COOKIE ? env.NETEASE_COOKIE : '';
+  if (!ck && env && env.KV) {
+    try { ck = (await env.KV.get('secret:neteaseCookie')) || ''; } catch (e) {}
+  }
+  return ck ? BASE_COOKIE + '; ' + ck : BASE_COOKIE;
+}
+
+function headFor(cookie) {
+  return { 'user-agent': UA, referer: 'https://music.163.com/', cookie };
+}
 
 const j = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -27,12 +36,12 @@ const j = (data, status = 200) =>
   });
 
 /** 搜索 */
-export async function searchNetease(kw, n = 20) {
+export async function searchNetease(kw, n = 20, env) {
   const url =
     'https://music.163.com/api/search/get/web' +
     `?s=${encodeURIComponent(kw)}&type=1&limit=${n}&offset=0`;
 
-  const r = await fetch(url, { headers: HEAD, cf: { cacheTtl: 120 } });
+  const r = await fetch(url, { headers: headFor(await cookieOf(env)), cf: { cacheTtl: 120 } });
   if (!r.ok) throw new Error('netease search ' + r.status);
 
   const d = await r.json();
@@ -56,11 +65,11 @@ export async function searchNetease(kw, n = 20) {
 }
 
 /** 拿播放地址：探测 outer/url 跳到真实 CDN 还是 404 */
-export async function resolveNetease(id) {
+export async function resolveNetease(id, env) {
   const url = `https://music.163.com/song/media/outer/url?id=${encodeURIComponent(id)}.mp3`;
 
   const r = await fetch(url, {
-    headers: HEAD,
+    headers: headFor(await cookieOf(env)),
     redirect: 'manual',
     cf: { cacheTtl: 0 },
   });

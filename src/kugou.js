@@ -37,7 +37,11 @@ const fixImg = (u) => (!u ? '' : u.replace('{size}', '240').replace(/^http:\/\//
 
 /** 酷狗接口逻辑，path 已剥掉 /api 前缀 */
 export async function handleKugou(path, q, env) {
-  const cookie = env.KUGOU_COOKIE || '';
+  // Cookie 优先取 Worker 环境变量，其次取后台存进 KV 的
+  let cookie = env.KUGOU_COOKIE || '';
+  if (!cookie && env.KV) {
+    try { cookie = (await env.KV.get('secret:kugouCookie')) || ''; } catch (e) {}
+  }
 
   if (path === '/ping') {
     return jk({

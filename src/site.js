@@ -13,6 +13,13 @@ export const DEFAULT_SITE = {
   qq: '',
   colors: { accent: '#8a8bff', accent2: '#45d8e0', accent3: '#ff7ab6' },
   effects: { particles: false, typewriter: false, spotlight: true },
+  // 播放器设置（后台「播放器」页签可改）
+  player: {
+    ui: 'panel',            // panel = 全屏播放器；mini = 悬浮迷你条；none = 不启用
+    spectrum: false,
+    defaultSpecial: '118804',
+    autoplay: false,
+  },
   socials: [
     { kind: 'github', label: 'GitHub', url: 'https://github.com/xtnbyybs', primary: true },
     { kind: 'twitter', label: 'Twitter', url: 'https://x.com/xtag228995' },
@@ -53,6 +60,7 @@ export function normalizeSite(raw) {
   const d = DEFAULT_SITE;
   const c = r.colors || {};
   const e = r.effects || {};
+  const pl = r.player || {};
 
   return {
     name: str(r.name, 40, d.name),
@@ -71,6 +79,12 @@ export function normalizeSite(raw) {
       particles: !!e.particles,
       typewriter: !!e.typewriter,
       spotlight: e.spotlight !== false,
+    },
+    player: {
+      ui: ['panel', 'mini', 'none'].indexOf(pl.ui) > -1 ? pl.ui : d.player.ui,
+      spectrum: !!pl.spectrum,
+      defaultSpecial: str(pl.defaultSpecial, 20, d.player.defaultSpecial).replace(/\D/g, '') || d.player.defaultSpecial,
+      autoplay: !!pl.autoplay,
     },
     socials: arr(r.socials, 6).map((s) => ({
       kind: str(s && s.kind, 20, 'link'),
